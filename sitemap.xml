@@ -2,46 +2,73 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
   xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
+    <loc>https://sdn-techtalk.com/tags/ai/</loc>
+    <lastmod>2026-11-28T10:00:00+01:00</lastmod>
+  </url><url>
     <loc>https://sdn-techtalk.com/tags/avi/</loc>
-    <lastmod>2026-02-11T21:00:00+01:00</lastmod>
+    <lastmod>2026-11-28T10:00:00+01:00</lastmod>
   </url><url>
-    <loc>https://sdn-techtalk.com/tags/k8s/</loc>
-    <lastmod>2026-02-11T21:00:00+01:00</lastmod>
+    <loc>https://sdn-techtalk.com/tags/claude/</loc>
+    <lastmod>2026-11-28T10:00:00+01:00</lastmod>
   </url><url>
-    <loc>https://sdn-techtalk.com/tags/nested-lab/</loc>
-    <lastmod>2026-02-11T21:00:00+01:00</lastmod>
-  </url><url>
-    <loc>https://sdn-techtalk.com/tags/network/</loc>
-    <lastmod>2026-02-11T21:00:00+01:00</lastmod>
+    <loc>https://sdn-techtalk.com/tags/lifecycle/</loc>
+    <lastmod>2026-11-28T10:00:00+01:00</lastmod>
   </url><url>
     <loc>https://sdn-techtalk.com/tags/nsx/</loc>
-    <lastmod>2026-02-11T21:00:00+01:00</lastmod>
+    <lastmod>2026-11-28T10:00:00+01:00</lastmod>
   </url><url>
     <loc>https://sdn-techtalk.com/tags/nsx-9/</loc>
-    <lastmod>2026-02-11T21:00:00+01:00</lastmod>
+    <lastmod>2026-11-28T10:00:00+01:00</lastmod>
   </url><url>
     <loc>https://sdn-techtalk.com/posts/</loc>
-    <lastmod>2026-02-11T21:00:00+01:00</lastmod>
+    <lastmod>2026-11-28T10:00:00+01:00</lastmod>
   </url><url>
     <loc>https://sdn-techtalk.com/</loc>
-    <lastmod>2026-02-11T21:00:00+01:00</lastmod>
+    <lastmod>2026-11-28T10:00:00+01:00</lastmod>
   </url><url>
     <loc>https://sdn-techtalk.com/tags/</loc>
+    <lastmod>2026-11-28T10:00:00+01:00</lastmod>
+  </url><url>
+    <loc>https://sdn-techtalk.com/tags/upgrade/</loc>
+    <lastmod>2026-11-28T10:00:00+01:00</lastmod>
+  </url><url>
+    <loc>https://sdn-techtalk.com/tags/vcf/</loc>
+    <lastmod>2026-11-28T10:00:00+01:00</lastmod>
+  </url><url>
+    <loc>https://sdn-techtalk.com/tags/vcf-9.1.2/</loc>
+    <lastmod>2026-11-28T10:00:00+01:00</lastmod>
+  </url><url>
+    <loc>https://sdn-techtalk.com/posts/vcf912-upgrade-with-claude/</loc>
+    <lastmod>2026-11-28T10:00:00+01:00</lastmod>
+  </url><url>
+    <loc>https://sdn-techtalk.com/tags/vks/</loc>
+    <lastmod>2026-11-28T10:00:00+01:00</lastmod>
+  </url><url>
+    <loc>https://sdn-techtalk.com/tags/vmware/</loc>
+    <lastmod>2026-11-28T10:00:00+01:00</lastmod>
+  </url><url>
+    <loc>https://sdn-techtalk.com/tags/nested-lab/</loc>
+    <lastmod>2026-11-23T20:00:00+01:00</lastmod>
+  </url><url>
+    <loc>https://sdn-techtalk.com/tags/network/</loc>
+    <lastmod>2026-11-23T20:00:00+01:00</lastmod>
+  </url><url>
+    <loc>https://sdn-techtalk.com/posts/vcf911-lab-with-claude/</loc>
+    <lastmod>2026-11-23T20:00:00+01:00</lastmod>
+  </url><url>
+    <loc>https://sdn-techtalk.com/tags/vdefend/</loc>
+    <lastmod>2026-11-23T20:00:00+01:00</lastmod>
+  </url><url>
+    <loc>https://sdn-techtalk.com/tags/vpc/</loc>
+    <lastmod>2026-11-23T20:00:00+01:00</lastmod>
+  </url><url>
+    <loc>https://sdn-techtalk.com/tags/k8s/</loc>
     <lastmod>2026-02-11T21:00:00+01:00</lastmod>
   </url><url>
     <loc>https://sdn-techtalk.com/tags/tanzu/</loc>
     <lastmod>2026-02-11T21:00:00+01:00</lastmod>
   </url><url>
-    <loc>https://sdn-techtalk.com/tags/vcf/</loc>
-    <lastmod>2026-02-11T21:00:00+01:00</lastmod>
-  </url><url>
     <loc>https://sdn-techtalk.com/posts/vks-vpc-avi/</loc>
-    <lastmod>2026-02-11T21:00:00+01:00</lastmod>
-  </url><url>
-    <loc>https://sdn-techtalk.com/tags/vks/</loc>
-    <lastmod>2026-02-11T21:00:00+01:00</lastmod>
-  </url><url>
-    <loc>https://sdn-techtalk.com/tags/vmware/</loc>
     <lastmod>2026-02-11T21:00:00+01:00</lastmod>
   </url><url>
     <loc>https://sdn-techtalk.com/posts/vks-vpc/</loc>

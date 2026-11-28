@@ -6,8 +6,771 @@
 		<generator>Hugo -- gohugo.io</generator>
 		<language>en-us</language>
 		<copyright>Steven Schramm</copyright>
-		<lastBuildDate>Wed, 11 Feb 2026 21:00:00 +0100</lastBuildDate>
+		<lastBuildDate>Sat, 28 Nov 2026 10:00:00 +0100</lastBuildDate>
 		<atom:link href="https://sdn-techtalk.com/posts/index.xml" rel="self" type="application/rss+xml" />
+		
+		<item>
+			<title>VCF 9.1.2 - Patching a VCF 9.1.1 environment together with Claude</title>
+			<link>https://sdn-techtalk.com/posts/vcf912-upgrade-with-claude/</link>
+			<pubDate>Sat, 28 Nov 2026 10:00:00 +0100</pubDate>
+			
+			<guid>https://sdn-techtalk.com/posts/vcf912-upgrade-with-claude/</guid>
+			<description><![CDATA[%!s(<nil>)]]></description>
+			<content type="html"><![CDATA[<h2 id="introduction">Introduction</h2>
+<p>In my last blog post I described how I built a nested VCF 9.1.1 lab together with the AI assistant <a href="https://claude.com/claude-code">Claude Code</a>. Only one day after that post VCF 9.1.2 was released. A perfect opportunity to continue the journey and to find out how a complete patch of a VCF environment works with an AI assistant at my side.</p>
+<p>The lab contains all components which are typical for a VCF 9.1 management domain: VCF Operations with the fleet management components, the VCF Services Platform (VSP), SDDC Manager, vCenter, NSX with a VNA cluster as service gateway, four ESX hosts with vSAN, an AVI Load Balancer and a VKS Supervisor.</p>
+<p>The way of working was a little bit different compared to the lab build. For the upgrade I wanted to stay in control of every step. Therefore I started all upgrade tasks myself in the UIs of VCF Operations, SDDC Manager and AVI. Claude did everything around it:</p>
+<ul>
+<li>validating the required upgrade order and the dependencies before the first click</li>
+<li>checking the prerequisites, the bundles and the pre-check results</li>
+<li>monitoring every upgrade with small watcher scripts against the REST APIs</li>
+<li>analyzing every failure and proposing a fix, which was only applied after my approval</li>
+<li>post-checks after every step, like NSX transport nodes, Supervisor state, AVI virtual services and vSAN resync</li>
+<li>maintaining the problem log, which is also the base for this blog post</li>
+</ul>
+<p>This blog post is written as a generic guideline. It covers the upgrade order, the source and target versions of all components, the duration of each step and the problems we faced. Lab specific tasks, like resizing the nested ESX hosts in preparation of a later VCF Automation deployment, are not part of this post.</p>
+<h2 id="versions-before-and-after-the-upgrade">Versions before and after the upgrade</h2>
+<p>All versions were read directly from the APIs of the components, before and after the upgrade.</p>
+<table>
+  <thead>
+      <tr>
+          <th>Component</th>
+          <th>Source version</th>
+          <th>Target version</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>VCF</td>
+          <td>9.1.1</td>
+          <td>9.1.2</td>
+      </tr>
+      <tr>
+          <td>Fleet lifecycle</td>
+          <td>9.1.1.0200.25801070</td>
+          <td>9.1.2.0.25936692</td>
+      </tr>
+      <tr>
+          <td>VCF Operations</td>
+          <td>9.1.1.0100.25795063</td>
+          <td>9.1.2.0.25946717</td>
+      </tr>
+      <tr>
+          <td>Fleet software depot</td>
+          <td>9.1.1.0200.25801072</td>
+          <td>9.1.2.0.25936687</td>
+      </tr>
+      <tr>
+          <td>VCF Services Platform (VSP)</td>
+          <td>9.1.1.0100.25801571</td>
+          <td>9.1.2.0.25927683</td>
+      </tr>
+      <tr>
+          <td>Identity broker (VIDB)</td>
+          <td>9.1.1.0.25679886</td>
+          <td>9.1.2.0.25924814</td>
+      </tr>
+      <tr>
+          <td>Salt</td>
+          <td>9.1.1.0.25679895</td>
+          <td>9.1.2.0.25946729</td>
+      </tr>
+      <tr>
+          <td>Salt RaaS</td>
+          <td>9.1.1.0.25679895</td>
+          <td>9.1.2.0.25946729</td>
+      </tr>
+      <tr>
+          <td>Log management (OPS_LOGS)</td>
+          <td>9.1.1.0100.25795095</td>
+          <td>9.1.2.0.25946738</td>
+      </tr>
+      <tr>
+          <td>Telemetry acceptor</td>
+          <td>9.1.1.0.25671600</td>
+          <td>9.1.2.0.25885561</td>
+      </tr>
+      <tr>
+          <td>SDDC lifecycle (instance)</td>
+          <td>9.1.1.0200.25801981</td>
+          <td>9.1.2.0.25936689</td>
+      </tr>
+      <tr>
+          <td>AVI Load Balancer</td>
+          <td>32.1.3 (build 9105)</td>
+          <td>32.1.5 (build 9065)</td>
+      </tr>
+      <tr>
+          <td>SDDC Manager</td>
+          <td>9.1.1.0200.25801071</td>
+          <td>9.1.2.0.25936686</td>
+      </tr>
+      <tr>
+          <td>NSX (Manager)</td>
+          <td>9.1.1.0100.25762940</td>
+          <td>9.1.2.0.25929667</td>
+      </tr>
+      <tr>
+          <td>NSX (host software)</td>
+          <td>9.1.1</td>
+          <td>9.1.2.0.25929668</td>
+      </tr>
+      <tr>
+          <td>NSX (VNA / edge nodes)</td>
+          <td>9.1.1</td>
+          <td>9.1.2.0.25929669</td>
+      </tr>
+      <tr>
+          <td>vCenter</td>
+          <td>9.1.1.0100.25784172</td>
+          <td>9.1.2.0.25946533</td>
+      </tr>
+      <tr>
+          <td>ESX</td>
+          <td>9.1.1.0.25714478</td>
+          <td>9.1.2.0.25946735</td>
+      </tr>
+      <tr>
+          <td>Supervisor</td>
+          <td>v1.34.9+vmware.1-vsc9.1.1.0100-25784172</td>
+          <td>v1.35.8+vmware.5-vsc9.1.2.0-25946533</td>
+      </tr>
+      <tr>
+          <td>VKS Supervisor service</td>
+          <td>3.7.1</td>
+          <td>3.7.1</td>
+      </tr>
+      <tr>
+          <td>Velero vSphere Operator (embedded)</td>
+          <td>1.9.0 (build 25647146)</td>
+          <td>1.9.0 (build 25882468)</td>
+      </tr>
+      <tr>
+          <td>Local Consumption Interface (embedded)</td>
+          <td>9.1.3</td>
+          <td>9.1.8</td>
+      </tr>
+  </tbody>
+</table>
+
+    <aside class="admonition info">
+        <div class="admonition-title">
+            <div class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-info">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="16" x2="12" y2="12"></line>
+      <line x1="12" y1="8" x2="12.01" y2="8"></line>
+   </svg></div><b>AVI is not part of the VCF bundles</b>
+        </div>
+        <div class="admonition-content">SDDC Manager 9.1.2 lists AVI <code>32.1.5</code> in its bill of materials, but the AVI bundles in SDDC Manager are install bundles (controller OVA) only. VCF Operations does not offer an AVI upgrade either. The AVI upgrade is done in the AVI Controller UI with the upgrade package <code>controller-32.1.5-9065.pkg</code> from the Broadcom support portal. AVI <code>32.1.3</code> is not supported with VCF 9.1.2, so this step must be completed before SDDC Manager is upgraded.</div>
+    </aside>
+<h2 id="the-upgrade-order">The upgrade order</h2>
+<p>The first task for Claude was the question &ldquo;Which steps must be completed for the upgrade, and in which order?&rdquo;. The official source for this is the <a href="https://github.com/vmware/vcf-upgrade-planner">VCF upgrade planner</a> of VMware, which received the support for VCF 9.1.2 on the day of the release. Interestingly, there was no own document for the path 9.1.x to 9.1.2. The rules were part of the phase &ldquo;VCF 9.1.2 Component Patching Requirements&rdquo; in the document for the upgrade from VCF 9.0 to 9.1.</p>
+<p>The rules in short:</p>
+<ul>
+<li>No &ldquo;Upgrade All&rdquo; before the environment is compliant.</li>
+<li>The fleet lifecycle is always upgraded first.</li>
+<li>VCF Operations is upgraded alone, without any parallel lifecycle operation.</li>
+<li>VSP before the identity broker and before Salt RaaS.</li>
+<li>A patch of the software depot blocks all other patches while it is running.</li>
+<li>AVI must be on a version supported by VCF 9.1.2 before SDDC Manager is upgraded.</li>
+<li>In the VCF instance the classic order applies: SDDC Manager, NSX, vCenter, ESX.</li>
+<li>The Supervisor versions are delivered with vCenter. Therefore the Supervisor is upgraded after vCenter, and the Kubernetes releases of existing VKS clusters must be supported by the target Supervisor version.</li>
+</ul>
+<p>The following drawing shows the order I used, with the duration of the pre-check and of the upgrade for each step. Steps marked with a star were executed without pre-check in the lab. In production every available pre-check should be executed. The steps are grouped into the three parts fleet management, AVI and VCF instance. The Supervisor is part of the VCF instance, but it is upgraded in the vSphere Client.</p>
+<p><a href="upgrade-order.png"><img src="upgrade-order.png" alt="upgrade-order"></a></p>
+<h2 id="the-journey">The journey</h2>
+<p>The upgrade of the VCF components took from 24 November 17:05 UTC to 27 November 21:28 UTC, followed by the Supervisor. Most of the time was waiting for long running tasks or for me to have time for the next step. The real working time was much shorter.</p>
+<h3 id="part-1-fleet-management-in-vcf-operations">Part 1: Fleet management in VCF Operations</h3>
+<ol>
+<li><strong>Fleet lifecycle</strong> (VCF Operations UI). Duration of the upgrade round about 66 minutes. In the lab I skipped the pre-check for this step. In production I recommend to run it. A database backup job runs first, the pods are replaced after 45 minutes, followed by another 20 minutes of finalization. Afterwards the fleet lifecycle knows the 9.1.2 release for all fleet components and SDDC Manager lists 9.1.2 as available release.</li>
+<li><strong>VCF Operations</strong> (PAK upload in the admin UI <code>/admin</code> with <code>Operations-Upgrade-9.1.2.0.25946715.pak</code>). In the lab I skipped the pre-upgrade assessment (APUAT PAK). In production I recommend to run it. Before the upload Claude verified the SHA256 checksum against the upgrade manifest. After the upgrade all seven services were running and the fleet inventory showed the new version without a manual resync. The management packs were updated together with the PAK.</li>
+<li><strong>Software depot</strong> (VCF Operations UI). Pre-check 22 minutes, upgrade round about 65 minutes. No other patch can run in parallel.</li>
+<li><strong>VCF Services Platform (VSP)</strong> (VCF Operations UI). Pre-check round about 2 hours, upgrade 6 hours and 50 minutes. All VSP nodes were replaced by new nodes with Kubernetes <code>v1.35.6</code>, which means also new IP addresses for the nodes. Only the VIP of the VSP stayed the same. Scripts or monitoring tools using a node IP must use the VIP.</li>
+<li><strong>Remaining fleet components in parallel</strong>: identity broker, Salt, Salt RaaS, Log management, telemetry and SDDC lifecycle. First all six pre-checks were started together (round about 1.5 hours), then all six upgrades with &ldquo;Upgrade All&rdquo;. The fastest component (telemetry) took 2 hours 16 minutes, the slowest (Log management) 5 hours 13 minutes. All six succeeded without any error.</li>
+</ol>
+
+    <aside class="admonition info">
+        <div class="admonition-title">
+            <div class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-info">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="16" x2="12" y2="12"></line>
+      <line x1="12" y1="8" x2="12.01" y2="8"></line>
+   </svg></div><b>Parallel patching works</b>
+        </div>
+        <div class="admonition-content">My concern was that the SDDC lifecycle orchestrates the other components and should therefore not be upgraded in parallel. This was unfounded. All six components were upgraded in parallel without any issue, and the VSP stayed healthy during the complete time.</div>
+    </aside>
+<h3 id="part-2-avi-load-balancer">Part 2: AVI Load Balancer</h3>
+<ol start="6">
+<li><strong>AVI Controller and service engines</strong> (AVI UI, System Update). The first attempt failed and AVI rolled back automatically to <code>32.1.3</code>, more about this in the next chapter. After the fix the second run took round about 40 minutes for the controller and 12 minutes for the service engine groups.</li>
+</ol>
+<h3 id="part-3-vcf-instance-in-sddc-manager">Part 3: VCF instance in SDDC Manager</h3>
+<ol start="7">
+<li><strong>SDDC Manager pre-check</strong> for the management domain. Duration 2 minutes. The results are described in the next chapter.</li>
+<li><strong>SDDC Manager</strong> 31 minutes. The SDDC Manager API is unreachable for a few minutes during the restart of the services.</li>
+<li><strong>NSX Manager</strong> 74 minutes. The upgrade coordinator is updated first, then the NSX Manager nodes.</li>
+<li><strong>vCenter</strong> 98 minutes. The SDDC Manager API was unreachable twice during this time (round about 25 and 4 minutes), since SDDC Manager depends on vCenter.</li>
+<li><strong>ESX hosts</strong> 35 minutes for four hosts with the vLCM image, round about 4 to 9 minutes per host including the evacuation. The NSX host software is part of the ESX image and is upgraded at the same time.</li>
+<li><strong>NSX data plane</strong> 69 minutes: 15 minutes SDDC Manager pre-check, 42 minutes for the two VNA nodes one after the other, 3 minutes for the NSX finalize step. A probe against the Supervisor API VIP every 30 seconds did not detect any interruption.</li>
+</ol>
+
+    <aside class="admonition warning">
+        <div class="admonition-title">
+            <div class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-alert-circle">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="8" x2="12" y2="12"></line>
+      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+   </svg></div><b>The NSX upgrade has three parts</b>
+        </div>
+        <div class="admonition-content">In VCF 9.1 the NSX upgrade is not a single task. After the first NSX task only the NSX Manager is upgraded, and the upgrade coordinator shows the state <code>PAUSED</code>. The host software comes with the ESX image. The NSX data plane bundle with the edge (VNA) nodes and the finalize step is only offered in SDDC Manager after the ESX upgrade is completed. Until then the overall NSX version still shows 9.1.1, and the upgrade unit list of the upgrade coordinator shows old versions for the hosts. The real version of a host is visible in <code>/api/v1/transport-nodes/&lt;id&gt;/status</code>.</div>
+    </aside>
+<h3 id="part-3-continued-supervisor-in-the-vsphere-client">Part 3 continued: Supervisor in the vSphere Client</h3>
+<ol start="13">
+<li><strong>Supervisor</strong> (vSphere Client, Supervisor Management). The Supervisor upgrade is not part of SDDC Manager or VCF Operations. After the vCenter upgrade vCenter 9.1.2 offered two versions for my Supervisor: the patch <code>v1.34.11</code> and the minor version <code>v1.35.8</code>. I selected <code>v1.35.8</code> directly. Before you do the same, check that the Kubernetes releases of all VKS clusters are supported by the target version. Before the upgrade starts, vCenter checks the interoperability, the network compatibility, the etcd health, the control plane VMs, the datastore requirements and the compatibility of the Supervisor services. The upgrade itself is a rolling upgrade: for every control plane node a new control plane VM is deployed with the new image, joins the cluster and replaces the old VM.</li>
+</ol>
+
+    <aside class="admonition info">
+        <div class="admonition-title">
+            <div class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-info">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="16" x2="12" y2="12"></line>
+      <line x1="12" y1="8" x2="12.01" y2="8"></line>
+   </svg></div><b>Where to find the Supervisor upgrade</b>
+        </div>
+        <div class="admonition-content">It took me a moment to find the Supervisor upgrade in the vSphere Client. It is not offered in SDDC Manager or VCF Operations, but only in the vSphere Client under Supervisor Management.</div>
+    </aside>
+<p>After the last task SDDC Manager listed no further upgrades for the domain, and vCenter listed no further Supervisor version. The post-checks after every step were always the same:</p>
+<ul>
+<li>NSX management and control cluster <code>STABLE</code>, all transport nodes in state <code>success</code></li>
+<li>Supervisor <code>RUNNING</code> and Kubernetes <code>READY</code></li>
+<li>all AVI virtual services <code>OPER_UP</code></li>
+<li>DFW policies and NAT rules still present</li>
+<li>vSAN resync finished, all VSP nodes <code>Ready</code></li>
+</ul>
+<h2 id="challenges-and-problems-we-solved">Challenges and problems we solved</h2>
+<p>The following table shows the problems and findings during the upgrade, which are relevant for every VCF environment.</p>
+<table>
+  <thead>
+      <tr>
+          <th>Area</th>
+          <th>Problem</th>
+          <th>Cause and solution</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>Planning</td>
+          <td>The upgrade planner link for &ldquo;VCF 9.1.x to VCF 9.1.2&rdquo; returns HTTP 404</td>
+          <td>There is no own document for this path. The rules are part of the 9.0 to 9.1 document in the phase &ldquo;VCF 9.1.2 Component Patching Requirements&rdquo;.</td>
+      </tr>
+      <tr>
+          <td>AVI</td>
+          <td>AVI upgrade is not offered by VCF Operations, and the AVI bundle in SDDC Manager is 4 GB</td>
+          <td>The SDDC Manager bundles for AVI are install bundles with the controller OVA. Downloading it does not help. The upgrade package must be downloaded from the Broadcom support portal and installed in the AVI UI.</td>
+      </tr>
+      <tr>
+          <td>AVI</td>
+          <td>Upgrade to <code>32.1.5</code> failed after the reboot into the new version and rolled back automatically. Task <code>MigrateConfig</code>: &ldquo;Custom VrfContext is not supported in Overlay mode&rdquo;</td>
+          <td>A pool was created via API in the NSX VPC cloud with a Tier-1 (VPC) reference, but without a <code>vrf_ref</code>. It got the VRF <code>global</code>. Version 32.1.3 accepts this, 32.1.5 rejects it during the configuration import. The pool was not used and was deleted, the second run succeeded. The AVI pre-check had already shown this error, so read the pre-check results carefully. Lesson learned: in an NSX VPC cloud always set <code>vrf_ref</code> to the VPC VRF when objects are created via API.</td>
+      </tr>
+      <tr>
+          <td>AVI and DFW</td>
+          <td>After the upgrade of the service engines all virtual services in a custom NSX project went down: health monitors &ldquo;Connection timed out&rdquo;</td>
+          <td>The DFW group for the service engine data IPs was based on tags of the segment ports. NSX IP discovery realizes only one IP per port. After the reboot of the service engines the VIP took this slot and the service engine IP was no longer part of the group. The health checks hit the default DROP rule. Solved by adding the IP range of the service engine data subnet to the group.</td>
+      </tr>
+      <tr>
+          <td>VSP</td>
+          <td>The VSP pre-check took 2 hours</td>
+          <td>Round about 100 minutes were spent in &ldquo;Running Backup Prechecks&rdquo; without any visible activity. Plan enough time for the VSP pre-check and the upgrade.</td>
+      </tr>
+      <tr>
+          <td>VSP</td>
+          <td>During the VSP upgrade two Log management workflows failed (<code>check-http-status</code>, exit code 218)</td>
+          <td>The workflows were re-run automatically and succeeded. No action needed, but it is important to know it before opening a support case.</td>
+      </tr>
+      <tr>
+          <td>SDDC Manager</td>
+          <td>Pre-check error &ldquo;NSX pre-upgrade bundle missing&rdquo;</td>
+          <td>The NSX bundle was still downloading. Wait until all bundles are downloaded before the pre-check is started.</td>
+      </tr>
+      <tr>
+          <td>SDDC Manager</td>
+          <td>Pre-check warning: AVI <code>32.1.5</code> compatibility cannot be verified</td>
+          <td>AVI was upgraded outside of SDDC Manager. Validate the version with the interoperability matrix and accept the warning.</td>
+      </tr>
+      <tr>
+          <td>SDDC Manager</td>
+          <td>Pre-check warning: &ldquo;Guest Introspection agent VMs&rdquo; on one host</td>
+          <td>There are no Guest Introspection VMs. The warning was caused by the Supervisor control plane VM, which is an EAM agent VM. Accepted.</td>
+      </tr>
+      <tr>
+          <td>Supervisor</td>
+          <td>Supervisor upgrade not visible in SDDC Manager or VCF Operations</td>
+          <td>The Supervisor is upgraded in the vSphere Client under Supervisor Management, after vCenter.</td>
+      </tr>
+      <tr>
+          <td>NSX</td>
+          <td>NSX data plane bundle not available after the NSX Manager upgrade</td>
+          <td>Expected behavior, see the admonition above. It is offered after the ESX upgrade.</td>
+      </tr>
+      <tr>
+          <td>ESX</td>
+          <td>Host evacuation during the vLCM remediation</td>
+          <td>Every host must be evacuated with vMotion. Check before the upgrade that the free memory of the remaining hosts is enough for the VMs of the largest host. In a small cluster with HA admission control this is tighter than expected.</td>
+      </tr>
+  </tbody>
+</table>
+
+    <aside class="admonition warning">
+        <div class="admonition-title">
+            <div class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-alert-circle">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="8" x2="12" y2="12"></line>
+      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+   </svg></div><b>Read the pre-check results</b>
+        </div>
+        <div class="admonition-content">Two of the problems above were already visible before the upgrade: the AVI VRF error in the AVI pre-check report and the missing NSX bundle in the SDDC Manager pre-check. A pre-check is only helpful if somebody reads every error and warning and decides about it. In my case Claude read the JSON results of the pre-checks, explained every warning and I decided which one to accept.</div>
+    </aside>
+<h2 id="upgrading-together-with-ai">Upgrading together with AI</h2>
+<p>Compared to the lab build, the role of Claude was much more that of a second engineer who watches the screens, while I clicked the buttons.</p>
+<p>What worked very well:</p>
+<ul>
+<li><strong>Validation of the upgrade order.</strong> Claude read the upgrade planner, found the rules in an unexpected document and compared them with the bill of materials of SDDC Manager. This also showed that the AVI version of the lab was not supported with 9.1.2, before I started anything.</li>
+<li><strong>Monitoring.</strong> For every type of upgrade Claude wrote a small watcher script against the API of SDDC Manager, the fleet lifecycle or AVI. The scripts tolerate the API outages during the upgrade of SDDC Manager and vCenter and write only status changes into a log file. I asked for the status whenever I had time and got a short summary instead of scrolling through task lists.</li>
+<li><strong>Analysis of failures.</strong> The failed AVI upgrade was analyzed within minutes, based on the task journal of the AVI upgrade on the controller. The root cause was found in the configuration of a single pool.</li>
+<li><strong>Post-checks and documentation.</strong> After every step the same set of checks was executed, and the problem log was updated with the result, the duration and the findings. This blog post is based on that problem log.</li>
+</ul>
+<p>But there were also a few points where a correction or a decision from my side was needed:</p>
+<ul>
+<li><strong>The AVI upgrade failure was caused by Claude itself.</strong> The pool without <code>vrf_ref</code> was created by Claude via API during the lab build. Version 32.1.3 accepted it, so the problem stayed hidden until the upgrade. An AI assistant creates objects as fast as it is allowed to, and every object created via API should be checked as carefully as an object created by hand.</li>
+<li><strong>Wrong assumptions.</strong> Claude first expected AVI <code>32.1.4</code> for VCF 9.1.1 based on the planner and downloaded an AVI install bundle, which is not needed for an upgrade. Further Claude recommended not to upgrade the SDDC lifecycle in parallel to the other fleet components. Both points were corrected by testing and checking the facts.</li>
+<li><strong>Decisions stay with the engineer.</strong> Which pre-check warnings to accept, which object to delete and when to start the next step were always my decisions. Claude proposed, I decided.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<p>The patch from VCF 9.1.1 to 9.1.2 was successful for all components, including the Supervisor. The two real problems, the failed AVI upgrade and the DFW group of the AVI service engines, were not caused by VCF itself, but by the configuration of the environment. Both were found quickly and solved without opening a support case.</p>
+<p>As a generic guideline the following order worked well for me:</p>
+<ol>
+<li>Validate the order with the VCF upgrade planner and check the supported AVI version.</li>
+<li>Download all bundles and configure the backups before the first step.</li>
+<li>Fleet lifecycle, then VCF Operations alone, then the software depot.</li>
+<li>VSP, then all remaining fleet components in parallel.</li>
+<li>AVI Controller and service engines, if the current version is not supported.</li>
+<li>SDDC Manager pre-check, then SDDC Manager, NSX Manager, vCenter, ESX and the NSX data plane.</li>
+<li>Supervisor in the vSphere Client after vCenter, together with the embedded Supervisor services.</li>
+<li>Post-checks after every step.</li>
+</ol>
+<p>Plan enough time. Without the waiting times between the steps, the pure task durations add up to round about 25 hours for the VCF components, with the VSP upgrade and the parallel fleet component upgrades as the longest tasks.</p>
+<p>Working with Claude during an upgrade felt like having a colleague, who never gets tired of watching task lists and reading log files. My role was to decide and to start the next step. For a production environment I would use exactly the same model: the AI validates, monitors and analyzes, the engineer decides and executes.</p>
+]]></content>
+		</item>
+		
+		<item>
+			<title>VCF 9.1.1 - Building a nested lab together with Claude</title>
+			<link>https://sdn-techtalk.com/posts/vcf911-lab-with-claude/</link>
+			<pubDate>Mon, 23 Nov 2026 20:00:00 +0100</pubDate>
+			
+			<guid>https://sdn-techtalk.com/posts/vcf911-lab-with-claude/</guid>
+			<description><![CDATA[%!s(<nil>)]]></description>
+			<content type="html"><![CDATA[<h2 id="introduction">Introduction</h2>
+<p>In my previous blog posts I wrote about VKS with NSX VPCs and the integration of AVI. All of those labs were built the classic way: reading documentation, clicking through wizards, writing API calls by hand and troubleshooting with packet captures late in the evening.
+This time I tried something different. I built a complete VCF 9.1.1 lab together with an AI assistant, <a href="https://claude.com/claude-code">Claude Code</a> from Anthropic, running directly on the jumphost of the lab.</p>
+<p>The lab is a nested lab on top of <code>VCF Automation</code>. All VMs of the lab, including the nested ESX hosts, the router and the jumphost, are VM Service VMs in a single VCF Automation namespace of our physical VCF environment. The VLANs for management, vMotion, vSAN, TEP and the external network are provided by VPC subnets and VLAN bindings of the outer NSX.
+So the full stack from the nested ESX hosts up to VKS guest clusters with a default DROP firewall policy was created out of a single VCF Automation namespace.</p>
+<p>The way of working was simple. I defined the goals and conditions for each step, for example &ldquo;deploy a VKS Supervisor with NSX VPC and AVI, size Medium, single node, management on <code>vpc-mgmt01</code>&rdquo;. Claude translated those goals into API calls against VCF Automation, the VCF Installer, SDDC Manager, vCenter, NSX, AVI and VCF Operations, watched the deployments, collected logs and maintained a problem log for everything which did not work as expected.
+I stayed in control of the decisions. Every change with a wider impact, like silencing a vSAN health check or enabling the vDefend DFW cluster-wide, was discussed first. Further I corrected Claude more than once, and some of those corrections are part of this blog post, since they are as interesting as the results.</p>
+<p>This blog post covers three topics:</p>
+<ul>
+<li>the architecture of the lab and the versions used</li>
+<li>the challenges we solved along the way and the points that are still open</li>
+<li>what troubleshooting together with an AI looks like in practice, using a real example: the Supervisor node that was not reachable, the static ARP workaround and the <code>rp_filter</code> setting that turned out to be the cause</li>
+</ul>
+<h2 id="architectural-overview-of-the-lab">Architectural overview of the lab</h2>
+<p>The following drawing shows the lab in a high level overview.
+The outer layer is the VCF Automation namespace with the jumphost, the VyOS router, the VCF Installer and the four nested ESX hosts.
+Inside the nested VCF 9.1.1 management domain <code>vcf-m01</code> there are two NSX projects. The <code>default</code> project hosts the VKS Supervisor <code>sup01</code> on the public VPC subnet <code>public01</code>. The custom project <code>tenant01</code> hosts two VKS guest clusters in the VPC <code>vpc-t01</code>, protected by a vDefend DFW policy with a default DROP rule.
+Both projects are using a <code>distributed transit gateway</code> and share the same external IP block <code>10.0.14.0/23</code> on VLAN 1614.</p>
+<p><a href="lab-overview.png"><img src="lab-overview.png" alt="lab-overview"></a></p>
+<p>The jumphost is the central point of the lab. It serves DNS (dnsmasq), NTP and SFTP for all components and runs Claude Code as well as a webtop desktop for the browser based UIs.
+Claude works in a dedicated working folder on the jumphost, which grew during the project to a small infrastructure as code repository:</p>
+<ul>
+<li><code>bin/</code> helper scripts for the REST APIs of vCenter, NSX, SDDC Manager, AVI, the fleet lifecycle and the VCF Automation VM Service</li>
+<li><code>nsx/</code>, <code>dfw/</code>, <code>wcp/</code> all JSON specifications sent to the APIs</li>
+<li><code>manifests/</code> the VM Service manifests for the lab VMs and the VKS cluster manifests</li>
+<li><code>drawings/</code> problem reports and diagrams</li>
+<li><code>PROBLEMS.md</code> the problem log with open, mitigated, accepted and solved problems</li>
+</ul>
+<p>Especially the problem log turned out to be very valuable. Every problem got an ID, a status, the cause and the fix. Since the conversation context of an AI session is limited, this file was also the memory of the project. After a context reset Claude continued exactly at the point where we stopped.</p>
+<h2 id="versions-used">Versions used</h2>
+<p>The following versions were used in the lab. All versions were read directly from the APIs of the components.</p>
+<table>
+  <thead>
+      <tr>
+          <th>Component</th>
+          <th>Version</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>VCF</td>
+          <td>9.1.1</td>
+      </tr>
+      <tr>
+          <td>VCF Installer / SDDC Manager</td>
+          <td>9.1.1.0200.25801071</td>
+      </tr>
+      <tr>
+          <td>ESX (nested)</td>
+          <td>9.1.1.0.25714478</td>
+      </tr>
+      <tr>
+          <td>vCenter</td>
+          <td>9.1.1.0100.25784172</td>
+      </tr>
+      <tr>
+          <td>NSX</td>
+          <td>9.1.1.0100.25762940</td>
+      </tr>
+      <tr>
+          <td>VCF Operations</td>
+          <td>9.1.1.0100.25795063</td>
+      </tr>
+      <tr>
+          <td>VCF Services Platform (VSP)</td>
+          <td>9.1.1.0100.25801571</td>
+      </tr>
+      <tr>
+          <td>Fleet lifecycle</td>
+          <td>9.1.1.0200.25801070</td>
+      </tr>
+      <tr>
+          <td>Fleet depot</td>
+          <td>9.1.1.0200.25801072</td>
+      </tr>
+      <tr>
+          <td>SDDC lifecycle (instance)</td>
+          <td>9.1.1.0200.25801981</td>
+      </tr>
+      <tr>
+          <td>Identity broker (VIDB)</td>
+          <td>9.1.1.0.25679886</td>
+      </tr>
+      <tr>
+          <td>Log management (OPS_LOGS)</td>
+          <td>9.1.1.0100.25795095</td>
+      </tr>
+      <tr>
+          <td>AVI Load Balancer</td>
+          <td>32.1.3 (build 9105), single node controller</td>
+      </tr>
+      <tr>
+          <td>Supervisor</td>
+          <td>v1.34.9+vmware.1-vsc9.1.1.0100-25784172</td>
+      </tr>
+      <tr>
+          <td>VKS Supervisor service</td>
+          <td>3.7.1</td>
+      </tr>
+      <tr>
+          <td>VKS Kubernetes release (VKr)</td>
+          <td>v1.34.11+vmware.2-vkr.3</td>
+      </tr>
+      <tr>
+          <td>Jumphost</td>
+          <td>Ubuntu 24.04.4 LTS</td>
+      </tr>
+      <tr>
+          <td>AI assistant</td>
+          <td>Claude Code with Claude Opus 5.5</td>
+      </tr>
+  </tbody>
+</table>
+
+    <aside class="admonition info">
+        <div class="admonition-title">
+            <div class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-info">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="16" x2="12" y2="12"></line>
+      <line x1="12" y1="8" x2="12.01" y2="8"></line>
+   </svg></div><b>Mixed patch levels</b>
+        </div>
+        <div class="admonition-content">The VCF Installer <code>9.1.1.0200</code> automatically selects the <code>9.1.1.0100</code> bundles for NSX, vCenter, VCF Operations and VSP. Therefore the patch levels are mixed. The 9.1.1.0 GA bundles of fleet and SDDC lifecycle were not available in the offline depot, so the 0200 versions were used.</div>
+    </aside>
+<h2 id="the-journey">The journey</h2>
+<p>From the first VM to the last component, the lab took three days of elapsed time. The real working time was much shorter, though. Many tasks ran for hours in the background, like bundle downloads, the bring-up or the resizing of the ESX hosts, and a part of the time I simply spent testing and playing around with Claude to see how it works.
+The following list gives a rough overview of the different steps.</p>
+<ol>
+<li><strong>Lab foundation in VCF Automation.</strong> VPC subnets and VLAN bindings for the VLANs 1610 to 1614, VyOS router, jumphost, VCF Installer and three nested ESX hosts, all deployed as VM Service VMs over the Kubernetes API of the namespace.</li>
+<li><strong>VCF bring-up.</strong> Offline depot, bundle downloads and the bring-up of the management domain <code>vcf-m01</code> with 312 subtasks in round about 8 hours.</li>
+<li><strong>Cluster expansion.</strong> A fourth ESX host <code>esx04</code> was commissioned and added to the cluster. Afterwards all hosts were resized from 96 GiB to 128 GiB RAM.</li>
+<li><strong>NSX VPC networking.</strong> Distributed VLAN connection, VNA cluster as service gateway, distributed transit gateway <code>dtgw01</code>, VPC connectivity profile and the management VPC <code>vpc-mgmt01</code>.</li>
+<li><strong>AVI.</strong> Single node AVI controller deployed via SDDC Manager, NSX cloud in VPC mode.</li>
+<li><strong>VKS Supervisor.</strong> Supervisor <code>sup01</code> with NSX VPC networking and AVI.</li>
+<li><strong>Custom NSX project.</strong> Project <code>tenant01</code> sharing the same external IP block, an own distributed transit gateway, VPC, vSphere namespace and VKS guest cluster.</li>
+<li><strong>DFW automation.</strong> vDefend DFW rules based on dynamic tag membership, which allow new VKS clusters to be deployed with a default DROP rule.</li>
+<li><strong>Log management.</strong> Deployment of Log management as VSP component, syslog forwarding of all ESX hosts and NSX, logging enabled for all DFW rules.</li>
+</ol>
+<h2 id="challenges-and-problems-we-solved">Challenges and problems we solved</h2>
+<p>During the journey the problem log grew to more than 60 entries. Most of them were small things, but some were real challenges. The following table shows a selection.</p>
+<table>
+  <thead>
+      <tr>
+          <th>Area</th>
+          <th>Problem</th>
+          <th>Cause and solution</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>Offline depot</td>
+          <td>Bundle downloads failed with checksum mismatches</td>
+          <td>The depot is a simple HTTP server without support for range requests. Parallel or resumed downloads corrupt the files. Solved with sequential downloads and retries.</td>
+      </tr>
+      <tr>
+          <td>Nested ESX</td>
+          <td>Commission validation failed: &ldquo;Host must have only Management tag enabled on the VMkernel&rdquo;</td>
+          <td>The nested ESX appliance template tags <code>vmk0</code> with vMotion and vSAN. Tags removed with <code>esxcli vsan network remove -i vmk0</code>.</td>
+      </tr>
+      <tr>
+          <td>Cluster expansion</td>
+          <td>Validation failed: &ldquo;license key cannot be provided&rdquo;</td>
+          <td>VCF 9.1 requires the explicit flag <code>deployWithoutLicenseKeys: true</code>.</td>
+      </tr>
+      <tr>
+          <td>Host resize</td>
+          <td>vMotion of a VSP node stuck at 56 % for one hour, maintenance mode hanging</td>
+          <td>Stale migration state in vCenter, in the HA agent and in the VMX process of the VM itself. Only a cold migration of the VM cleared it. Lesson learned: if a vMotion is stuck at the same percentage for more than 10 minutes, check the <code>vmkernel.log</code> of the source host.</td>
+      </tr>
+      <tr>
+          <td>AVI</td>
+          <td>AVI bundle download failed with 404 from <code>dl.broadcom.com</code></td>
+          <td>SDDC Manager 9.1 downloads only from the fleet software depot, which was connected to the Broadcom online depot instead of the offline depot. Solved by switching the depot connection in VCF Operations.</td>
+      </tr>
+      <tr>
+          <td>AVI</td>
+          <td>Three controller nodes do not fit into the lab</td>
+          <td>Single node AVI cluster by using an undocumented SDDC Manager feature flag. Not supported, but fine for a lab.</td>
+      </tr>
+      <tr>
+          <td>NSX</td>
+          <td>Default project and default VPC connectivity profile cannot be changed</td>
+          <td>Both are system defined objects. Solved with an own distributed transit gateway and connectivity profile in the default project.</td>
+      </tr>
+      <tr>
+          <td>NSX projects</td>
+          <td>Connectivity profile in <code>tenant01</code> rejected, since the VNA cluster is out of the project scope. Sharing via <code>/infra/shares</code> is not allowed for VNA clusters</td>
+          <td>The VNA cluster must be assigned to the project with <code>site_infos.edge_cluster_paths</code>.</td>
+      </tr>
+      <tr>
+          <td>vSphere Pods</td>
+          <td>Spherelet installation via vLCM failed every minute</td>
+          <td>vSAN health check &ldquo;NVMe device is VMware certified&rdquo; was yellow, since a nested NVMe controller is not on the HCL. Solved by silencing the check <code>nvmeonhcl</code> after my approval.</td>
+      </tr>
+      <tr>
+          <td>DFW</td>
+          <td>Project groups reject the member type <code>VpcSubnetPort</code></td>
+          <td>Member type <code>SegmentPort</code> with the same tags works for VPC subnet ports.</td>
+      </tr>
+      <tr>
+          <td>DFW</td>
+          <td>New VKS cluster blocked with default DROP, although rules for the cluster API VIP existed</td>
+          <td>A new AVI VIP is only learned on the service engine port after the virtual service is up. This is a chicken-and-egg problem during <code>kubeadm init</code>. Solved with a static group for the external IP block.</td>
+      </tr>
+      <tr>
+          <td>DFW</td>
+          <td>Node egress to Supervisor, DNS and NTP dropped, although allowed at the node</td>
+          <td>The packet is evaluated by the DFW a second time after SNAT on a hidden transit port of the VNA, now with the SNAT IP as source. Solved with mirror rules using the external IP block as source.</td>
+      </tr>
+      <tr>
+          <td>Log management</td>
+          <td>Plain syslog on TCP/UDP 514 not working</td>
+          <td>The gateway maps 514 to the pod port 5514, but nothing listens there. ESX uses TLS on port 1514, NSX uses LI-TLS on port 9543.</td>
+      </tr>
+      <tr>
+          <td>Log management</td>
+          <td>Log management installed via API was not usable in VCF Operations (Operate, Logs redirected to the component installation)</td>
+          <td>The backend API bypasses the VCF Operations wizard and the integration in VCF Operations is never created. Removed with the procedure of KB 460076 and installed again via the wizard.</td>
+      </tr>
+  </tbody>
+</table>
+<h3 id="shared-external-ip-block-between-nsx-projects">Shared external IP block between NSX projects</h3>
+<p>One of the validations I was especially interested in was whether a custom NSX project can use the same external IP block as the default project.
+The answer is yes. NSX automatically creates a read-only share <code>default-tenant01</code> for the IP block and the distributed VLAN connection. The allocations from <code>10.0.14.0/23</code> are unique and sequential across both projects, and the same distributed VLAN connection can be attached to two distributed transit gateways.
+AVI automatically imports the project as AVI tenant <code>tenant01</code> with an own <code>Default-Group</code>. The settings of the admin tenant are not inherited, so the default values for buffer service engines and virtual services per service engine are used. In my lab this means two additional service engines.</p>
+<h3 id="dfw-automation-for-vks">DFW automation for VKS</h3>
+<p>The default DFW rule of a project is often set to DROP. In this case the deployment of a new VKS cluster fails, if there are not the right rules in place. The goal was to create the rules once and allow every new VKS cluster by default.</p>
+<p>The VKS node VMs do not get NSX VM tags. But the VPC subnet ports of the nodes are tagged by CAPI, CAPV and the NSX operator, for example <code>capv.vmware.com/cluster.role</code> with the values <code>controlplane</code> or <code>node</code>. Therefore the groups are based on segment ports and the membership criteria use those tags. Static IP based groups are only used where it is required, like for the Supervisor API VIP, DNS/NTP and the external IP block.</p>
+<p>The result is the policy <code>vks-baseline</code> with 16 rules. A new cluster <code>vks-t02</code> was deployed successfully with the default rule set to DROP and joined the groups automatically.</p>
+<p><a href="vks-dfw.png"><img src="vks-dfw.png" alt="vks-dfw"></a></p>
+
+    <aside class="admonition warning">
+        <div class="admonition-title">
+            <div class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-alert-circle">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="8" x2="12" y2="12"></line>
+      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+   </svg></div><b>Traceflow instead of rule statistics</b>
+        </div>
+        <div class="admonition-content">During the validation the rule statistics of the new policy stayed at 0, although traffic was allowed. The NSX Traceflow API was much more reliable to validate which rule is hit. The Traceflow API requires a source and destination MAC address. For traffic to the VPC gateway the destination MAC is the virtual MAC <code>02:50:56:56:44:52</code>.</div>
+    </aside>
+<h2 id="open-points">Open points</h2>
+<p>Not everything is solved yet, otherwise it would be boring. The following points are still open.</p>
+<ul>
+<li><strong>Supervisor node reachability (P-16).</strong> The validated cause and the details are described in the next chapter. At the moment the workaround is a runtime setting on the Supervisor node, which is not persistent.</li>
+<li><strong>Gateway of the public VPC subnet not reachable from the external VLAN (P-01).</strong> With a distributed transit gateway the gateway IP of a public VPC subnet does not answer ARP from the external VLAN, while VM IPs and NAT IPs are reachable. My working hypothesis is that in the distributed model the gateway exists on every host with the same virtual MAC and NSX only answers ARP for IPs in use. This is not confirmed by documentation yet.</li>
+<li><strong>Log management on syslog port 514.</strong> Plain syslog is not usable in my installation. TLS works fine.</li>
+<li><strong>Log management API login.</strong> The local admin is rejected by the Log management API, so the event level verification was done in the VCF Operations UI.</li>
+<li><strong>AVI license.</strong> The controller runs on an evaluation license, which expires on 2026-12-21.</li>
+<li><strong>Fleet lifecycle errors.</strong> Some fleet lifecycle API calls return HTTP 500 errors, which are not analyzed yet.</li>
+<li><strong>Backups.</strong> The SFTP target on the jumphost exists, but it is not configured in SDDC Manager and NSX.</li>
+</ul>
+<h2 id="validating-problems-together-with-ai">Validating problems together with AI</h2>
+<p>This is the part I was most curious about. Deploying components with an API is something an AI assistant does well, if the API is documented. But what about troubleshooting a problem where the documentation does not help?</p>
+<p>The best example in this lab was the reachability problem of the Supervisor node.</p>
+<h3 id="the-symptom">The symptom</h3>
+<p>The Supervisor <code>sup01</code> was deployed with the management network on the public VPC subnet <code>public01</code> (<code>10.0.14.16/28</code>, gateway <code>10.0.14.17</code>) with five static IPs starting at <code>10.0.14.20</code>.
+The Supervisor control plane VM gets two IPs on <code>eth0</code>: the floating IP <code>10.0.14.20</code> and the node IP <code>10.0.14.21</code>.
+During the enablement the health check of vCenter failed with the following message.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-Plaintext" data-lang="Plaintext"><span class="line"><span class="cl">Cluster … is unhealthy: Get &#34;http://localhost:1080/external-cert/http2/10.0.14.21/6443/version&#34;: … Client.Timeout exceeded
+</span></span></code></pre></div><p>From the jumphost and the VyOS router the floating IP <code>.20</code> was reachable, but the node IP <code>.21</code> did not answer at all. The ARP entry for <code>.21</code> on the VyOS router stayed <code>INCOMPLETE</code>.
+Since the Supervisor uses <code>.21</code> as source IP for all outgoing traffic, it could not reach vCenter, AVI or DNS. The AVI Kubernetes Operator in the Supervisor even deleted its credentials secret after a login timeout.</p>
+<h3 id="step-1-workaround-first">Step 1: Workaround first</h3>
+<p>To get the enablement done, Claude set a static ARP entry for <code>10.0.14.21</code> on the VyOS router. The deployment continued and the Supervisor was running 20 minutes later.
+That is the point where many of us would stop. It works, the lab is up. But a static ARP entry breaks with every redeployment of the Supervisor VM, since the MAC address changes.</p>
+<p>So I asked Claude to remove the static ARP entry and to validate why <code>.20</code> is working, but <code>.21</code> is not.</p>
+<h3 id="step-2-a-wrong-first-conclusion">Step 2: A wrong first conclusion</h3>
+<p>The first conclusion of Claude was that NSX never learns the IP <code>.21</code>. I was not convinced, since in my blog post <a href="https://sdn-techtalk.com/posts/vks-vpc/">&ldquo;VCF 9 - VKS with NSX VPCs&rdquo;</a> I had exactly the same design with the Supervisor management network inside the external IP block, and I never faced this issue.</p>
+<p>After pointing Claude to the blog, it checked the NSX segment port again and corrected itself: NSX holds both IPs <code>.20</code> and <code>.21</code> as realized bindings, learned from VMware Tools and ARP snooping. So NSX knows where <code>.21</code> is. The problem must be somewhere else.</p>
+<p>This is an important learning. An AI assistant can be confidently wrong, just like a colleague. My own experience from the previous lab was the hint which brought the analysis back on track.</p>
+<h3 id="step-3-packet-captures-on-both-sides">Step 3: Packet captures on both sides</h3>
+<p>Claude captured the ARP traffic at the same time on <code>eth0</code> of the Supervisor VM and on the VLAN interface of the VyOS router.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-Plaintext" data-lang="Plaintext"><span class="line"><span class="cl"># guest eth0: the VPC gateway asks for .21, the guest never replies
+</span></span><span class="line"><span class="cl">15:27:01.711 02:50:56:56:44:52 &gt; ff:ff:ff:ff:ff:ff ARP Request who-has 10.0.14.21 tell 10.0.14.17
+</span></span><span class="line"><span class="cl">15:27:02.734 02:50:56:56:44:52 &gt; ff:ff:ff:ff:ff:ff ARP Request who-has 10.0.14.21 tell 10.0.14.17
+</span></span><span class="line"><span class="cl"># guest eth0: gratuitous ARP for the floating IP, every 5 s
+</span></span><span class="line"><span class="cl">15:27:06.102 00:50:56:bb:f7:9d &gt; ff:ff:ff:ff:ff:ff ARP Reply 10.0.14.20 is-at 00:50:56:bb:f7:9d
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"># VyOS eth1.1614: .20 answered in 0.1 ms (request not seen on the guest), .21 never answered
+</span></span><span class="line"><span class="cl">15:27:07.227817 04:50:56:00:10:01 &gt; ff:ff:ff:ff:ff:ff ARP Request who-has 10.0.14.20 tell 10.0.14.1
+</span></span><span class="line"><span class="cl">15:27:07.227917 00:50:56:bb:f7:9d &gt; 04:50:56:00:10:01 ARP Reply 10.0.14.20 is-at 00:50:56:bb:f7:9d
+</span></span><span class="line"><span class="cl">15:27:08.236322 04:50:56:00:10:01 &gt; ff:ff:ff:ff:ff:ff ARP Request who-has 10.0.14.21 tell 10.0.14.1
+</span></span></code></pre></div><p>The captures show two things.
+The ARP request for <code>.20</code> never reaches the VM. The ESX host answers it within 0.1 ms, because the VM sends a gratuitous ARP for the floating IP every 5 seconds and NSX learns it from there.
+For <code>.21</code> the distributed VPC gateway sends real ARP requests <code>who-has 10.0.14.21 tell 10.0.14.17</code> to the VM. The requests arrive at <code>eth0</code>, but the VM never replies. So the problem is inside the Supervisor VM.</p>
+<h3 id="step-4-the-routing-policy-inside-the-supervisor">Step 4: The routing policy inside the Supervisor</h3>
+<p>The routing configuration of the Supervisor VM shows the reason.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-Plaintext" data-lang="Plaintext"><span class="line"><span class="cl"># ip rule
+</span></span><span class="line"><span class="cl">0:      from all lookup local
+</span></span><span class="line"><span class="cl">0:      from all to 172.31.0.0/16 lookup 200
+</span></span><span class="line"><span class="cl">0:      from all to 10.0.14.0/23 lookup 200
+</span></span><span class="line"><span class="cl">0:      from 172.28.0.2 lookup 200
+</span></span><span class="line"><span class="cl">0:      from all to 172.29.0.0/16 lookup 200
+</span></span><span class="line"><span class="cl">0:      from all to 10.0.14.10 lookup 200
+</span></span><span class="line"><span class="cl">32766:  from all lookup main
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"># ip route show table 200
+</span></span><span class="line"><span class="cl">default via 172.28.0.1 dev eth1 proto static
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"># reverse path check as the kernel runs it for an ARP request on eth0
+</span></span><span class="line"><span class="cl">ip route get 10.0.14.21 from 10.0.14.17 iif eth0
+</span></span><span class="line"><span class="cl">RTNETLINK answers: Invalid cross-device link
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"># sysctl
+</span></span><span class="line"><span class="cl">net.ipv4.conf.all.rp_filter = 1    net.ipv4.conf.eth0.rp_filter = 1
+</span></span></code></pre></div><p>There is a policy rule for the complete external IP block <code>10.0.14.0/23</code> which points to table <code>200</code>, and table <code>200</code> routes via the workload interface <code>eth1</code>.
+The management gateway <code>10.0.14.17</code> is part of this block. So from the kernel point of view the gateway is reachable via <code>eth1</code>, but the ARP request arrives on <code>eth0</code>. With strict reverse path filtering (<code>rp_filter=1</code>) the kernel drops the request silently.</p>
+<p>Claude also found where the rule is coming from. The update controller of the Supervisor (<code>/usr/lib/vmware-wcp/update-controller/network_setting.py</code>) reads the NSX operator resource <code>IPBlocksInfo</code> and creates one rule per external and private transit gateway CIDR for VPC based Supervisors.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-Plaintext" data-lang="Plaintext"><span class="line"><span class="cl"># kubectl get ipblocksinfos -o yaml
+</span></span><span class="line"><span class="cl">kind: IPBlocksInfo
+</span></span><span class="line"><span class="cl">metadata: { name: ip-blocks-info }
+</span></span><span class="line"><span class="cl">externalIPCIDRs:   [ 10.0.14.0/23 ]
+</span></span><span class="line"><span class="cl">privateTGWIPCIDRs: [ 172.31.0.0/16 ]
+</span></span></code></pre></div><p>The intention of the rule is clear: traffic to load balancer VIPs and SNAT IPs of the VPCs should leave via the workload network. But since the management subnet <code>public01</code> was carved out of the same external IP block, the rule also catches the management gateway.</p>
+<p>The following drawing shows the complete flow.</p>
+<p><a href="sup01-arp.png"><img src="sup01-arp.png" alt="sup01-arp"></a></p>
+<h3 id="step-5-validation-with-a-single-change">Step 5: Validation with a single change</h3>
+<p>A cause is only validated if a test proves it. The test was a single runtime change on the Supervisor VM after my approval: reverse path filtering set to loose mode.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-Plaintext" data-lang="Plaintext"><span class="line"><span class="cl">sysctl -w net.ipv4.conf.all.rp_filter=2 net.ipv4.conf.eth0.rp_filter=2
+</span></span></code></pre></div><p>No change in NSX, on the VyOS router or in vCenter. The result was immediately visible.</p>
+<table>
+  <thead>
+      <tr>
+          <th>Check</th>
+          <th>rp_filter = 1</th>
+          <th>rp_filter = 2</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>VyOS ARP for 10.0.14.21</td>
+          <td>INCOMPLETE, no reply</td>
+          <td>reply with the VM MAC</td>
+      </tr>
+      <tr>
+          <td>Jumphost to 10.0.14.21 ping / 6443</td>
+          <td>no reply</td>
+          <td>reply / HTTP 401</td>
+      </tr>
+      <tr>
+          <td>Supervisor to vCenter, AVI, DNS</td>
+          <td>timeout</td>
+          <td>working</td>
+      </tr>
+      <tr>
+          <td>Supervisor Kubernetes status</td>
+          <td>NCP in CrashLoopBackOff</td>
+          <td>READY after 4 minutes</td>
+      </tr>
+  </tbody>
+</table>
+
+    <aside class="admonition warning">
+        <div class="admonition-title">
+            <div class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-alert-circle">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="8" x2="12" y2="12"></line>
+      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+   </svg></div><b>Not persistent</b>
+        </div>
+        <div class="admonition-content">The <code>rp_filter</code> change is a runtime setting. It is lost after a reboot, redeployment or upgrade of the Supervisor and it is not supported. I decided to keep it non-persistent on purpose and to fix the design instead.</div>
+    </aside>
+<p>The possible solutions are:</p>
+<ul>
+<li>Use a management network for the Supervisor outside of the external IP block, for example a VLAN backed segment.</li>
+<li>Split the external IP block into two blocks, one for the management VPC and one for the VPC connectivity profile of the Supervisor.</li>
+<li>Report it to Broadcom, so the rule excludes the management subnet of the Supervisor.</li>
+</ul>
+<p>What is still unclear is why my VCF 9.0 lab from the earlier blog post worked with the same overlap. That lab used a centralized transit gateway on a T0 edge and the NSX native load balancer. Either the 9.0 Supervisor did not create this rule, or the centralized gateway resolved the node IP without ARP from the guest. Checking <code>ip rule</code> on a 9.0 Supervisor would answer this.</p>
+<h3 id="why-this-was-efficient">Why this was efficient</h3>
+<p>The whole analysis from removing the static ARP entry to the validated cause took round about 15 minutes. Doing the same manually would have cost me a long evening. The efficiency came from a few things:</p>
+<ul>
+<li><strong>Parallel evidence collection.</strong> Packet captures on the guest and on the router at the same time, NSX port bindings, the routing policy of the guest and the source code of the update controller were collected and correlated in minutes.</li>
+<li><strong>Reading the product code.</strong> Finding the script which generates the rule and the NSX operator resource behind it is the kind of work which takes a lot of time manually, but is easy for an AI with shell access.</li>
+<li><strong>Hypothesis and proof.</strong> Claude did not stop at the first plausible explanation. The cause was proven with one minimal change, and the side effects of the change were documented as well.</li>
+<li><strong>Documentation for free.</strong> At the end I asked for a detailed problem report including a drawing, the validated cause and the environment parameters like the distributed transit gateway. Claude created it as PDF in a few minutes. The drawing in this blog post is taken from that report.</li>
+</ul>
+<p>But it also showed the limits.</p>
+<ul>
+<li>The first conclusion was wrong and needed my experience to be corrected.</li>
+<li>In the DFW part Claude first talked about VPC connectivity policies, which are an additional feature and not the same as the vDefend DFW. Again a correction from my side was needed.</li>
+<li>For Log management Claude first used the backend API for the installation. The component was running, but the integration in VCF Operations was missing. The lesson learned is to use the VCF Operations wizard for VCF management components.</li>
+<li>Some actions were blocked by the safety classifier of Claude Code, for example starting SSH on the ESX hosts or downloading tools from the internet. In those cases Claude used alternatives like the NSX Traceflow API or pyVmomi instead of working around the block. This is annoying sometimes, but I prefer it this way.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<p>Building this lab together with Claude was a really interesting experience.
+The biggest benefit is the speed. Three days of elapsed time, with a lot of it spent waiting for background tasks or experimenting with Claude, for a nested VCF 9.1.1 lab including NSX VPCs with distributed transit gateways, AVI, a VKS Supervisor, a custom NSX project with VKS guest clusters, DFW automation and Log management is something I would not have achieved alone in that time. Especially the API heavy parts, like the Supervisor enablement via vCenter API or the DFW groups and rules, were created much faster.</p>
+<p>The second benefit is the documentation. Every specification is stored as JSON, every problem is tracked in the problem log, and the reports and drawings were created on the fly. This blog post is based on exactly that documentation.</p>
+<p>The third benefit is the quality of troubleshooting. The Supervisor ARP problem showed that an AI assistant can do a structured analysis from the symptom to a validated root cause, if it is allowed to collect the evidence and is challenged by somebody who knows the technology.</p>
+<p>And that is also the most important learning. The AI does not replace the experience of an engineer. It was wrong a few times and confidently so. My role changed from typing API calls to defining goals, reviewing results, making decisions and challenging conclusions. For me this is a good deal.</p>
+<p>The open points like the Supervisor management network design, the gateway reachability of public VPC subnets and the AVI license will be part of the next steps. I am looking forward to continue this journey, and maybe in one of my next blog posts I will describe how they were solved.</p>
+]]></content>
+		</item>
 		
 		<item>
 			<title>VCF 9 - VKS with NSX VPCs and AVI</title>

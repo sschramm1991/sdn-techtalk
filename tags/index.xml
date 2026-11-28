@@ -7,76 +7,76 @@
     <generator>Hugo</generator>
     <language>en-us</language>
     <copyright>Steven Schramm</copyright>
-    <lastBuildDate>Wed, 11 Feb 2026 21:00:00 +0100</lastBuildDate>
+    <lastBuildDate>Sat, 28 Nov 2026 10:00:00 +0100</lastBuildDate>
     <atom:link href="https://sdn-techtalk.com/tags/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>AI</title>
+      <link>https://sdn-techtalk.com/tags/ai/</link>
+      <pubDate>Sat, 28 Nov 2026 10:00:00 +0100</pubDate>
+      <guid>https://sdn-techtalk.com/tags/ai/</guid>
+      <description></description>
+    </item>
     <item>
       <title>AVI</title>
       <link>https://sdn-techtalk.com/tags/avi/</link>
-      <pubDate>Wed, 11 Feb 2026 21:00:00 +0100</pubDate>
+      <pubDate>Sat, 28 Nov 2026 10:00:00 +0100</pubDate>
       <guid>https://sdn-techtalk.com/tags/avi/</guid>
       <description></description>
     </item>
     <item>
-      <title>K8s</title>
-      <link>https://sdn-techtalk.com/tags/k8s/</link>
-      <pubDate>Wed, 11 Feb 2026 21:00:00 +0100</pubDate>
-      <guid>https://sdn-techtalk.com/tags/k8s/</guid>
+      <title>Claude</title>
+      <link>https://sdn-techtalk.com/tags/claude/</link>
+      <pubDate>Sat, 28 Nov 2026 10:00:00 +0100</pubDate>
+      <guid>https://sdn-techtalk.com/tags/claude/</guid>
       <description></description>
     </item>
     <item>
-      <title>Nested Lab</title>
-      <link>https://sdn-techtalk.com/tags/nested-lab/</link>
-      <pubDate>Wed, 11 Feb 2026 21:00:00 +0100</pubDate>
-      <guid>https://sdn-techtalk.com/tags/nested-lab/</guid>
-      <description></description>
-    </item>
-    <item>
-      <title>Network</title>
-      <link>https://sdn-techtalk.com/tags/network/</link>
-      <pubDate>Wed, 11 Feb 2026 21:00:00 +0100</pubDate>
-      <guid>https://sdn-techtalk.com/tags/network/</guid>
+      <title>Lifecycle</title>
+      <link>https://sdn-techtalk.com/tags/lifecycle/</link>
+      <pubDate>Sat, 28 Nov 2026 10:00:00 +0100</pubDate>
+      <guid>https://sdn-techtalk.com/tags/lifecycle/</guid>
       <description></description>
     </item>
     <item>
       <title>NSX</title>
       <link>https://sdn-techtalk.com/tags/nsx/</link>
-      <pubDate>Wed, 11 Feb 2026 21:00:00 +0100</pubDate>
+      <pubDate>Sat, 28 Nov 2026 10:00:00 +0100</pubDate>
       <guid>https://sdn-techtalk.com/tags/nsx/</guid>
       <description></description>
     </item>
     <item>
       <title>NSX 9</title>
       <link>https://sdn-techtalk.com/tags/nsx-9/</link>
-      <pubDate>Wed, 11 Feb 2026 21:00:00 +0100</pubDate>
+      <pubDate>Sat, 28 Nov 2026 10:00:00 +0100</pubDate>
       <guid>https://sdn-techtalk.com/tags/nsx-9/</guid>
       <description></description>
     </item>
     <item>
-      <title>Tanzu</title>
-      <link>https://sdn-techtalk.com/tags/tanzu/</link>
-      <pubDate>Wed, 11 Feb 2026 21:00:00 +0100</pubDate>
-      <guid>https://sdn-techtalk.com/tags/tanzu/</guid>
+      <title>Upgrade</title>
+      <link>https://sdn-techtalk.com/tags/upgrade/</link>
+      <pubDate>Sat, 28 Nov 2026 10:00:00 +0100</pubDate>
+      <guid>https://sdn-techtalk.com/tags/upgrade/</guid>
       <description></description>
     </item>
     <item>
       <title>VCF</title>
       <link>https://sdn-techtalk.com/tags/vcf/</link>
-      <pubDate>Wed, 11 Feb 2026 21:00:00 +0100</pubDate>
+      <pubDate>Sat, 28 Nov 2026 10:00:00 +0100</pubDate>
       <guid>https://sdn-techtalk.com/tags/vcf/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>VCF 9.1.2</title>
+      <link>https://sdn-techtalk.com/tags/vcf-9.1.2/</link>
+      <pubDate>Sat, 28 Nov 2026 10:00:00 +0100</pubDate>
+      <guid>https://sdn-techtalk.com/tags/vcf-9.1.2/</guid>
       <description></description>
     </item>
     <item>
       <title>VKS</title>
       <link>https://sdn-techtalk.com/tags/vks/</link>
-      <pubDate>Wed, 11 Feb 2026 21:00:00 +0100</pubDate>
+      <pubDate>Sat, 28 Nov 2026 10:00:00 +0100</pubDate>
       <guid>https://sdn-techtalk.com/tags/vks/</guid>
-      <description></description>
-    </item>
-    <item>
-      <title>Vmware</title>
-      <link>https://sdn-techtalk.com/tags/vmware/</link>
-      <pubDate>Wed, 11 Feb 2026 21:00:00 +0100</pubDate>
-      <guid>https://sdn-techtalk.com/tags/vmware/</guid>
       <description></description>
     </item>
   </channel>

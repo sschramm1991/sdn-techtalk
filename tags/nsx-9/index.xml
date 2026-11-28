@@ -7,8 +7,22 @@
     <generator>Hugo</generator>
     <language>en-us</language>
     <copyright>Steven Schramm</copyright>
-    <lastBuildDate>Wed, 11 Feb 2026 21:00:00 +0100</lastBuildDate>
+    <lastBuildDate>Sat, 28 Nov 2026 10:00:00 +0100</lastBuildDate>
     <atom:link href="https://sdn-techtalk.com/tags/nsx-9/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>VCF 9.1.2 - Patching a VCF 9.1.1 environment together with Claude</title>
+      <link>https://sdn-techtalk.com/posts/vcf912-upgrade-with-claude/</link>
+      <pubDate>Sat, 28 Nov 2026 10:00:00 +0100</pubDate>
+      <guid>https://sdn-techtalk.com/posts/vcf912-upgrade-with-claude/</guid>
+      <description>&lt;h2 id=&#34;introduction&#34;&gt;Introduction&lt;/h2&gt;&#xA;&lt;p&gt;In my last blog post I described how I built a nested VCF 9.1.1 lab together with the AI assistant &lt;a href=&#34;https://claude.com/claude-code&#34;&gt;Claude Code&lt;/a&gt;. Only one day after that post VCF 9.1.2 was released. A perfect opportunity to continue the journey and to find out how a complete patch of a VCF environment works with an AI assistant at my side.&lt;/p&gt;&#xA;&lt;p&gt;The lab contains all components which are typical for a VCF 9.1 management domain: VCF Operations with the fleet management components, the VCF Services Platform (VSP), SDDC Manager, vCenter, NSX with a VNA cluster as service gateway, four ESX hosts with vSAN, an AVI Load Balancer and a VKS Supervisor.&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>VCF 9.1.1 - Building a nested lab together with Claude</title>
+      <link>https://sdn-techtalk.com/posts/vcf911-lab-with-claude/</link>
+      <pubDate>Mon, 23 Nov 2026 20:00:00 +0100</pubDate>
+      <guid>https://sdn-techtalk.com/posts/vcf911-lab-with-claude/</guid>
+      <description>&lt;h2 id=&#34;introduction&#34;&gt;Introduction&lt;/h2&gt;&#xA;&lt;p&gt;In my previous blog posts I wrote about VKS with NSX VPCs and the integration of AVI. All of those labs were built the classic way: reading documentation, clicking through wizards, writing API calls by hand and troubleshooting with packet captures late in the evening.&#xA;This time I tried something different. I built a complete VCF 9.1.1 lab together with an AI assistant, &lt;a href=&#34;https://claude.com/claude-code&#34;&gt;Claude Code&lt;/a&gt; from Anthropic, running directly on the jumphost of the lab.&lt;/p&gt;</description>
+    </item>
     <item>
       <title>VCF 9 - VKS with NSX VPCs and AVI</title>
       <link>https://sdn-techtalk.com/posts/vks-vpc-avi/</link>

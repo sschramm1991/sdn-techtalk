@@ -1,0 +1,695 @@
+
+
+<!DOCTYPE html>
+<html lang="en-us">
+<head><meta charset="UTF-8">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="X-UA-Compatible" content="ie=edge"><meta name="robots" content="index, follow"><link rel="author" href="/humans.txt">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="msapplication-TileImage" content="/mstile-144x144.png">
+<meta name="theme-color" content="#494f5c">
+<meta name="msapplication-TileColor" content="#494f5c">
+<link rel="mask-icon" href="/safari-pinned-tab.svg" color="#494f5c"><meta name="author" content="Steven Schramm">
+
+  <meta itemprop="name" content="VCF 9.1.1 - Building a nested lab together with Claude">
+  <meta itemprop="description" content="Introduction In my previous blog posts I wrote about VKS with NSX VPCs and the integration of AVI. All of those labs were built the classic way: reading documentation, clicking through wizards, writing API calls by hand and troubleshooting with packet captures late in the evening. This time I tried something different. I built a complete VCF 9.1.1 lab together with an AI assistant, Claude Code from Anthropic, running directly on the jumphost of the lab.">
+  <meta itemprop="datePublished" content="2026-11-23T20:00:00+01:00">
+  <meta itemprop="dateModified" content="2026-11-23T20:00:00+01:00">
+  <meta itemprop="wordCount" content="4015">
+  <meta itemprop="image" content="https://sdn-techtalk.com/images/thumbnail1.jpg">
+  <meta itemprop="keywords" content="VCF,Nested Lab,Vmware,Network,NSX,NSX 9,VPC,VKS,AVI,VDefend,AI,Claude"><meta property="og:url" content="https://sdn-techtalk.com/posts/vcf911-lab-with-claude/">
+  <meta property="og:site_name" content="SDN-Techtalk | Steven Schramm">
+  <meta property="og:title" content="VCF 9.1.1 - Building a nested lab together with Claude">
+  <meta property="og:description" content="Introduction In my previous blog posts I wrote about VKS with NSX VPCs and the integration of AVI. All of those labs were built the classic way: reading documentation, clicking through wizards, writing API calls by hand and troubleshooting with packet captures late in the evening. This time I tried something different. I built a complete VCF 9.1.1 lab together with an AI assistant, Claude Code from Anthropic, running directly on the jumphost of the lab.">
+  <meta property="og:locale" content="en_us">
+  <meta property="og:type" content="article">
+    <meta property="article:section" content="posts">
+    <meta property="article:published_time" content="2026-11-23T20:00:00+01:00">
+    <meta property="article:modified_time" content="2026-11-23T20:00:00+01:00">
+    <meta property="article:tag" content="VCF">
+    <meta property="article:tag" content="Nested Lab">
+    <meta property="article:tag" content="Vmware">
+    <meta property="article:tag" content="Network">
+    <meta property="article:tag" content="NSX">
+    <meta property="article:tag" content="NSX 9">
+    <meta property="og:image" content="https://sdn-techtalk.com/images/thumbnail1.jpg">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://sdn-techtalk.com/images/thumbnail1.jpg">
+  <meta name="twitter:title" content="VCF 9.1.1 - Building a nested lab together with Claude">
+  <meta name="twitter:description" content="Introduction In my previous blog posts I wrote about VKS with NSX VPCs and the integration of AVI. All of those labs were built the classic way: reading documentation, clicking through wizards, writing API calls by hand and troubleshooting with packet captures late in the evening. This time I tried something different. I built a complete VCF 9.1.1 lab together with an AI assistant, Claude Code from Anthropic, running directly on the jumphost of the lab.">
+
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    "headline": "VCF 9.1.1 - Building a nested lab together with Claude",
+    "name": "VCF 9.1.1 - Building a nested lab together with Claude",
+    "description": "Introduction In my previous blog posts I wrote about VKS with NSX VPCs and the integration of AVI. All of those labs were built the classic way: reading documentation, clicking through wizards, writing API calls by hand and troubleshooting with packet captures late in the evening. This time I tried something different. I built a complete VCF 9.1.1 lab together with an AI assistant, Claude Code from Anthropic, running directly on the jumphost of the lab.\n",
+    "keywords": ["VCF", "nested lab", "vmware", "network", "nsx", "NSX 9", "VPC", "VKS", "AVI", "vDefend", "AI", "Claude"],
+    "articleBody": "Introduction In my previous blog posts I wrote about VKS with NSX VPCs and the integration of AVI. All of those labs were built the classic way: reading documentation, clicking through wizards, writing API calls by hand and troubleshooting with packet captures late in the evening. This time I tried something different. I built a complete VCF 9.1.1 lab together with an AI assistant, Claude Code from Anthropic, running directly on the jumphost of the lab.\nThe lab is a nested lab on top of VCF Automation. All VMs of the lab, including the nested ESX hosts, the router and the jumphost, are VM Service VMs in a single VCF Automation namespace of our physical VCF environment. The VLANs for management, vMotion, vSAN, TEP and the external network are provided by VPC subnets and VLAN bindings of the outer NSX. So the full stack from the nested ESX hosts up to VKS guest clusters with a default DROP firewall policy was created out of a single VCF Automation namespace.\nThe way of working was simple. I defined the goals and conditions for each step, for example “deploy a VKS Supervisor with NSX VPC and AVI, size Medium, single node, management on vpc-mgmt01”. Claude translated those goals into API calls against VCF Automation, the VCF Installer, SDDC Manager, vCenter, NSX, AVI and VCF Operations, watched the deployments, collected logs and maintained a problem log for everything which did not work as expected. I stayed in control of the decisions. Every change with a wider impact, like silencing a vSAN health check or enabling the vDefend DFW cluster-wide, was discussed first. Further I corrected Claude more than once, and some of those corrections are part of this blog post, since they are as interesting as the results.\nThis blog post covers three topics:\nthe architecture of the lab and the versions used the challenges we solved along the way and the points that are still open what troubleshooting together with an AI looks like in practice, using a real example: the Supervisor node that was not reachable, the static ARP workaround and the rp_filter setting that turned out to be the cause Architectural overview of the lab The following drawing shows the lab in a high level overview. The outer layer is the VCF Automation namespace with the jumphost, the VyOS router, the VCF Installer and the four nested ESX hosts. Inside the nested VCF 9.1.1 management domain vcf-m01 there are two NSX projects. The default project hosts the VKS Supervisor sup01 on the public VPC subnet public01. The custom project tenant01 hosts two VKS guest clusters in the VPC vpc-t01, protected by a vDefend DFW policy with a default DROP rule. Both projects are using a distributed transit gateway and share the same external IP block 10.0.14.0/23 on VLAN 1614.\nThe jumphost is the central point of the lab. It serves DNS (dnsmasq), NTP and SFTP for all components and runs Claude Code as well as a webtop desktop for the browser based UIs. Claude works in a dedicated working folder on the jumphost, which grew during the project to a small infrastructure as code repository:\nbin/ helper scripts for the REST APIs of vCenter, NSX, SDDC Manager, AVI, the fleet lifecycle and the VCF Automation VM Service nsx/, dfw/, wcp/ all JSON specifications sent to the APIs manifests/ the VM Service manifests for the lab VMs and the VKS cluster manifests drawings/ problem reports and diagrams PROBLEMS.md the problem log with open, mitigated, accepted and solved problems Especially the problem log turned out to be very valuable. Every problem got an ID, a status, the cause and the fix. Since the conversation context of an AI session is limited, this file was also the memory of the project. After a context reset Claude continued exactly at the point where we stopped.\nVersions used The following versions were used in the lab. All versions were read directly from the APIs of the components.\nComponent Version VCF 9.1.1 VCF Installer / SDDC Manager 9.1.1.0200.25801071 ESX (nested) 9.1.1.0.25714478 vCenter 9.1.1.0100.25784172 NSX 9.1.1.0100.25762940 VCF Operations 9.1.1.0100.25795063 VCF Services Platform (VSP) 9.1.1.0100.25801571 Fleet lifecycle 9.1.1.0200.25801070 Fleet depot 9.1.1.0200.25801072 SDDC lifecycle (instance) 9.1.1.0200.25801981 Identity broker (VIDB) 9.1.1.0.25679886 Log management (OPS_LOGS) 9.1.1.0100.25795095 AVI Load Balancer 32.1.3 (build 9105), single node controller Supervisor v1.34.9+vmware.1-vsc9.1.1.0100-25784172 VKS Supervisor service 3.7.1 VKS Kubernetes release (VKr) v1.34.11+vmware.2-vkr.3 Jumphost Ubuntu 24.04.4 LTS AI assistant Claude Code with Claude Opus 5.5 Mixed patch levels\rThe VCF Installer 9.1.1.0200 automatically selects the 9.1.1.0100 bundles for NSX, vCenter, VCF Operations and VSP. Therefore the patch levels are mixed. The 9.1.1.0 GA bundles of fleet and SDDC lifecycle were not available in the offline depot, so the 0200 versions were used.\rThe journey From the first VM to the last component, the lab took three days of elapsed time. The real working time was much shorter, though. Many tasks ran for hours in the background, like bundle downloads, the bring-up or the resizing of the ESX hosts, and a part of the time I simply spent testing and playing around with Claude to see how it works. The following list gives a rough overview of the different steps.\nLab foundation in VCF Automation. VPC subnets and VLAN bindings for the VLANs 1610 to 1614, VyOS router, jumphost, VCF Installer and three nested ESX hosts, all deployed as VM Service VMs over the Kubernetes API of the namespace. VCF bring-up. Offline depot, bundle downloads and the bring-up of the management domain vcf-m01 with 312 subtasks in round about 8 hours. Cluster expansion. A fourth ESX host esx04 was commissioned and added to the cluster. Afterwards all hosts were resized from 96 GiB to 128 GiB RAM. NSX VPC networking. Distributed VLAN connection, VNA cluster as service gateway, distributed transit gateway dtgw01, VPC connectivity profile and the management VPC vpc-mgmt01. AVI. Single node AVI controller deployed via SDDC Manager, NSX cloud in VPC mode. VKS Supervisor. Supervisor sup01 with NSX VPC networking and AVI. Custom NSX project. Project tenant01 sharing the same external IP block, an own distributed transit gateway, VPC, vSphere namespace and VKS guest cluster. DFW automation. vDefend DFW rules based on dynamic tag membership, which allow new VKS clusters to be deployed with a default DROP rule. Log management. Deployment of Log management as VSP component, syslog forwarding of all ESX hosts and NSX, logging enabled for all DFW rules. Challenges and problems we solved During the journey the problem log grew to more than 60 entries. Most of them were small things, but some were real challenges. The following table shows a selection.\nArea Problem Cause and solution Offline depot Bundle downloads failed with checksum mismatches The depot is a simple HTTP server without support for range requests. Parallel or resumed downloads corrupt the files. Solved with sequential downloads and retries. Nested ESX Commission validation failed: “Host must have only Management tag enabled on the VMkernel” The nested ESX appliance template tags vmk0 with vMotion and vSAN. Tags removed with esxcli vsan network remove -i vmk0. Cluster expansion Validation failed: “license key cannot be provided” VCF 9.1 requires the explicit flag deployWithoutLicenseKeys: true. Host resize vMotion of a VSP node stuck at 56 % for one hour, maintenance mode hanging Stale migration state in vCenter, in the HA agent and in the VMX process of the VM itself. Only a cold migration of the VM cleared it. Lesson learned: if a vMotion is stuck at the same percentage for more than 10 minutes, check the vmkernel.log of the source host. AVI AVI bundle download failed with 404 from dl.broadcom.com SDDC Manager 9.1 downloads only from the fleet software depot, which was connected to the Broadcom online depot instead of the offline depot. Solved by switching the depot connection in VCF Operations. AVI Three controller nodes do not fit into the lab Single node AVI cluster by using an undocumented SDDC Manager feature flag. Not supported, but fine for a lab. NSX Default project and default VPC connectivity profile cannot be changed Both are system defined objects. Solved with an own distributed transit gateway and connectivity profile in the default project. NSX projects Connectivity profile in tenant01 rejected, since the VNA cluster is out of the project scope. Sharing via /infra/shares is not allowed for VNA clusters The VNA cluster must be assigned to the project with site_infos.edge_cluster_paths. vSphere Pods Spherelet installation via vLCM failed every minute vSAN health check “NVMe device is VMware certified” was yellow, since a nested NVMe controller is not on the HCL. Solved by silencing the check nvmeonhcl after my approval. DFW Project groups reject the member type VpcSubnetPort Member type SegmentPort with the same tags works for VPC subnet ports. DFW New VKS cluster blocked with default DROP, although rules for the cluster API VIP existed A new AVI VIP is only learned on the service engine port after the virtual service is up. This is a chicken-and-egg problem during kubeadm init. Solved with a static group for the external IP block. DFW Node egress to Supervisor, DNS and NTP dropped, although allowed at the node The packet is evaluated by the DFW a second time after SNAT on a hidden transit port of the VNA, now with the SNAT IP as source. Solved with mirror rules using the external IP block as source. Log management Plain syslog on TCP/UDP 514 not working The gateway maps 514 to the pod port 5514, but nothing listens there. ESX uses TLS on port 1514, NSX uses LI-TLS on port 9543. Log management Log management installed via API was not usable in VCF Operations (Operate, Logs redirected to the component installation) The backend API bypasses the VCF Operations wizard and the integration in VCF Operations is never created. Removed with the procedure of KB 460076 and installed again via the wizard. Shared external IP block between NSX projects One of the validations I was especially interested in was whether a custom NSX project can use the same external IP block as the default project. The answer is yes. NSX automatically creates a read-only share default-tenant01 for the IP block and the distributed VLAN connection. The allocations from 10.0.14.0/23 are unique and sequential across both projects, and the same distributed VLAN connection can be attached to two distributed transit gateways. AVI automatically imports the project as AVI tenant tenant01 with an own Default-Group. The settings of the admin tenant are not inherited, so the default values for buffer service engines and virtual services per service engine are used. In my lab this means two additional service engines.\nDFW automation for VKS The default DFW rule of a project is often set to DROP. In this case the deployment of a new VKS cluster fails, if there are not the right rules in place. The goal was to create the rules once and allow every new VKS cluster by default.\nThe VKS node VMs do not get NSX VM tags. But the VPC subnet ports of the nodes are tagged by CAPI, CAPV and the NSX operator, for example capv.vmware.com/cluster.role with the values controlplane or node. Therefore the groups are based on segment ports and the membership criteria use those tags. Static IP based groups are only used where it is required, like for the Supervisor API VIP, DNS/NTP and the external IP block.\nThe result is the policy vks-baseline with 16 rules. A new cluster vks-t02 was deployed successfully with the default rule set to DROP and joined the groups automatically.\nTraceflow instead of rule statistics\rDuring the validation the rule statistics of the new policy stayed at 0, although traffic was allowed. The NSX Traceflow API was much more reliable to validate which rule is hit. The Traceflow API requires a source and destination MAC address. For traffic to the VPC gateway the destination MAC is the virtual MAC 02:50:56:56:44:52.\rOpen points Not everything is solved yet, otherwise it would be boring. The following points are still open.\nSupervisor node reachability (P-16). The validated cause and the details are described in the next chapter. At the moment the workaround is a runtime setting on the Supervisor node, which is not persistent. Gateway of the public VPC subnet not reachable from the external VLAN (P-01). With a distributed transit gateway the gateway IP of a public VPC subnet does not answer ARP from the external VLAN, while VM IPs and NAT IPs are reachable. My working hypothesis is that in the distributed model the gateway exists on every host with the same virtual MAC and NSX only answers ARP for IPs in use. This is not confirmed by documentation yet. Log management on syslog port 514. Plain syslog is not usable in my installation. TLS works fine. Log management API login. The local admin is rejected by the Log management API, so the event level verification was done in the VCF Operations UI. AVI license. The controller runs on an evaluation license, which expires on 2026-12-21. Fleet lifecycle errors. Some fleet lifecycle API calls return HTTP 500 errors, which are not analyzed yet. Backups. The SFTP target on the jumphost exists, but it is not configured in SDDC Manager and NSX. Validating problems together with AI This is the part I was most curious about. Deploying components with an API is something an AI assistant does well, if the API is documented. But what about troubleshooting a problem where the documentation does not help?\nThe best example in this lab was the reachability problem of the Supervisor node.\nThe symptom The Supervisor sup01 was deployed with the management network on the public VPC subnet public01 (10.0.14.16/28, gateway 10.0.14.17) with five static IPs starting at 10.0.14.20. The Supervisor control plane VM gets two IPs on eth0: the floating IP 10.0.14.20 and the node IP 10.0.14.21. During the enablement the health check of vCenter failed with the following message.\nCluster … is unhealthy: Get \"http://localhost:1080/external-cert/http2/10.0.14.21/6443/version\": … Client.Timeout exceeded From the jumphost and the VyOS router the floating IP .20 was reachable, but the node IP .21 did not answer at all. The ARP entry for .21 on the VyOS router stayed INCOMPLETE. Since the Supervisor uses .21 as source IP for all outgoing traffic, it could not reach vCenter, AVI or DNS. The AVI Kubernetes Operator in the Supervisor even deleted its credentials secret after a login timeout.\nStep 1: Workaround first To get the enablement done, Claude set a static ARP entry for 10.0.14.21 on the VyOS router. The deployment continued and the Supervisor was running 20 minutes later. That is the point where many of us would stop. It works, the lab is up. But a static ARP entry breaks with every redeployment of the Supervisor VM, since the MAC address changes.\nSo I asked Claude to remove the static ARP entry and to validate why .20 is working, but .21 is not.\nStep 2: A wrong first conclusion The first conclusion of Claude was that NSX never learns the IP .21. I was not convinced, since in my blog post “VCF 9 - VKS with NSX VPCs” I had exactly the same design with the Supervisor management network inside the external IP block, and I never faced this issue.\nAfter pointing Claude to the blog, it checked the NSX segment port again and corrected itself: NSX holds both IPs .20 and .21 as realized bindings, learned from VMware Tools and ARP snooping. So NSX knows where .21 is. The problem must be somewhere else.\nThis is an important learning. An AI assistant can be confidently wrong, just like a colleague. My own experience from the previous lab was the hint which brought the analysis back on track.\nStep 3: Packet captures on both sides Claude captured the ARP traffic at the same time on eth0 of the Supervisor VM and on the VLAN interface of the VyOS router.\n# guest eth0: the VPC gateway asks for .21, the guest never replies 15:27:01.711 02:50:56:56:44:52 \u003e ff:ff:ff:ff:ff:ff ARP Request who-has 10.0.14.21 tell 10.0.14.17 15:27:02.734 02:50:56:56:44:52 \u003e ff:ff:ff:ff:ff:ff ARP Request who-has 10.0.14.21 tell 10.0.14.17 # guest eth0: gratuitous ARP for the floating IP, every 5 s 15:27:06.102 00:50:56:bb:f7:9d \u003e ff:ff:ff:ff:ff:ff ARP Reply 10.0.14.20 is-at 00:50:56:bb:f7:9d # VyOS eth1.1614: .20 answered in 0.1 ms (request not seen on the guest), .21 never answered 15:27:07.227817 04:50:56:00:10:01 \u003e ff:ff:ff:ff:ff:ff ARP Request who-has 10.0.14.20 tell 10.0.14.1 15:27:07.227917 00:50:56:bb:f7:9d \u003e 04:50:56:00:10:01 ARP Reply 10.0.14.20 is-at 00:50:56:bb:f7:9d 15:27:08.236322 04:50:56:00:10:01 \u003e ff:ff:ff:ff:ff:ff ARP Request who-has 10.0.14.21 tell 10.0.14.1 The captures show two things. The ARP request for .20 never reaches the VM. The ESX host answers it within 0.1 ms, because the VM sends a gratuitous ARP for the floating IP every 5 seconds and NSX learns it from there. For .21 the distributed VPC gateway sends real ARP requests who-has 10.0.14.21 tell 10.0.14.17 to the VM. The requests arrive at eth0, but the VM never replies. So the problem is inside the Supervisor VM.\nStep 4: The routing policy inside the Supervisor The routing configuration of the Supervisor VM shows the reason.\n# ip rule 0: from all lookup local 0: from all to 172.31.0.0/16 lookup 200 0: from all to 10.0.14.0/23 lookup 200 0: from 172.28.0.2 lookup 200 0: from all to 172.29.0.0/16 lookup 200 0: from all to 10.0.14.10 lookup 200 32766: from all lookup main # ip route show table 200 default via 172.28.0.1 dev eth1 proto static # reverse path check as the kernel runs it for an ARP request on eth0 ip route get 10.0.14.21 from 10.0.14.17 iif eth0 RTNETLINK answers: Invalid cross-device link # sysctl net.ipv4.conf.all.rp_filter = 1 net.ipv4.conf.eth0.rp_filter = 1 There is a policy rule for the complete external IP block 10.0.14.0/23 which points to table 200, and table 200 routes via the workload interface eth1. The management gateway 10.0.14.17 is part of this block. So from the kernel point of view the gateway is reachable via eth1, but the ARP request arrives on eth0. With strict reverse path filtering (rp_filter=1) the kernel drops the request silently.\nClaude also found where the rule is coming from. The update controller of the Supervisor (/usr/lib/vmware-wcp/update-controller/network_setting.py) reads the NSX operator resource IPBlocksInfo and creates one rule per external and private transit gateway CIDR for VPC based Supervisors.\n# kubectl get ipblocksinfos -o yaml kind: IPBlocksInfo metadata: { name: ip-blocks-info } externalIPCIDRs: [ 10.0.14.0/23 ] privateTGWIPCIDRs: [ 172.31.0.0/16 ] The intention of the rule is clear: traffic to load balancer VIPs and SNAT IPs of the VPCs should leave via the workload network. But since the management subnet public01 was carved out of the same external IP block, the rule also catches the management gateway.\nThe following drawing shows the complete flow.\nStep 5: Validation with a single change A cause is only validated if a test proves it. The test was a single runtime change on the Supervisor VM after my approval: reverse path filtering set to loose mode.\nsysctl -w net.ipv4.conf.all.rp_filter=2 net.ipv4.conf.eth0.rp_filter=2 No change in NSX, on the VyOS router or in vCenter. The result was immediately visible.\nCheck rp_filter = 1 rp_filter = 2 VyOS ARP for 10.0.14.21 INCOMPLETE, no reply reply with the VM MAC Jumphost to 10.0.14.21 ping / 6443 no reply reply / HTTP 401 Supervisor to vCenter, AVI, DNS timeout working Supervisor Kubernetes status NCP in CrashLoopBackOff READY after 4 minutes Not persistent\rThe rp_filter change is a runtime setting. It is lost after a reboot, redeployment or upgrade of the Supervisor and it is not supported. I decided to keep it non-persistent on purpose and to fix the design instead.\rThe possible solutions are:\nUse a management network for the Supervisor outside of the external IP block, for example a VLAN backed segment. Split the external IP block into two blocks, one for the management VPC and one for the VPC connectivity profile of the Supervisor. Report it to Broadcom, so the rule excludes the management subnet of the Supervisor. What is still unclear is why my VCF 9.0 lab from the earlier blog post worked with the same overlap. That lab used a centralized transit gateway on a T0 edge and the NSX native load balancer. Either the 9.0 Supervisor did not create this rule, or the centralized gateway resolved the node IP without ARP from the guest. Checking ip rule on a 9.0 Supervisor would answer this.\nWhy this was efficient The whole analysis from removing the static ARP entry to the validated cause took round about 15 minutes. Doing the same manually would have cost me a long evening. The efficiency came from a few things:\nParallel evidence collection. Packet captures on the guest and on the router at the same time, NSX port bindings, the routing policy of the guest and the source code of the update controller were collected and correlated in minutes. Reading the product code. Finding the script which generates the rule and the NSX operator resource behind it is the kind of work which takes a lot of time manually, but is easy for an AI with shell access. Hypothesis and proof. Claude did not stop at the first plausible explanation. The cause was proven with one minimal change, and the side effects of the change were documented as well. Documentation for free. At the end I asked for a detailed problem report including a drawing, the validated cause and the environment parameters like the distributed transit gateway. Claude created it as PDF in a few minutes. The drawing in this blog post is taken from that report. But it also showed the limits.\nThe first conclusion was wrong and needed my experience to be corrected. In the DFW part Claude first talked about VPC connectivity policies, which are an additional feature and not the same as the vDefend DFW. Again a correction from my side was needed. For Log management Claude first used the backend API for the installation. The component was running, but the integration in VCF Operations was missing. The lesson learned is to use the VCF Operations wizard for VCF management components. Some actions were blocked by the safety classifier of Claude Code, for example starting SSH on the ESX hosts or downloading tools from the internet. In those cases Claude used alternatives like the NSX Traceflow API or pyVmomi instead of working around the block. This is annoying sometimes, but I prefer it this way. Summary Building this lab together with Claude was a really interesting experience. The biggest benefit is the speed. Three days of elapsed time, with a lot of it spent waiting for background tasks or experimenting with Claude, for a nested VCF 9.1.1 lab including NSX VPCs with distributed transit gateways, AVI, a VKS Supervisor, a custom NSX project with VKS guest clusters, DFW automation and Log management is something I would not have achieved alone in that time. Especially the API heavy parts, like the Supervisor enablement via vCenter API or the DFW groups and rules, were created much faster.\nThe second benefit is the documentation. Every specification is stored as JSON, every problem is tracked in the problem log, and the reports and drawings were created on the fly. This blog post is based on exactly that documentation.\nThe third benefit is the quality of troubleshooting. The Supervisor ARP problem showed that an AI assistant can do a structured analysis from the symptom to a validated root cause, if it is allowed to collect the evidence and is challenged by somebody who knows the technology.\nAnd that is also the most important learning. The AI does not replace the experience of an engineer. It was wrong a few times and confidently so. My role changed from typing API calls to defining goals, reviewing results, making decisions and challenging conclusions. For me this is a good deal.\nThe open points like the Supervisor management network design, the gateway reachability of public VPC subnets and the AVI license will be part of the next steps. I am looking forward to continue this journey, and maybe in one of my next blog posts I will describe how they were solved.\n",
+    "wordCount" : "4015",
+    "inLanguage": "en",
+    "datePublished": "2026-11-23T20:00:00+01:00",
+    "dateModified": "2026-11-23T20:00:00+01:00",
+    "author":{
+        "@type": "Person",
+        "name": "Steven Schramm",
+        "url": "https://sdn-techtalk.com/about/"
+        },
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://sdn-techtalk.com/posts/vcf911-lab-with-claude/"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "SDN-Techtalk | Steven Schramm",
+      "description": "",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://sdn-techtalk.com/favicon.ico"
+      }
+    }
+}
+</script><title>VCF 9.1.1 - Building a nested lab together with Claude</title>
+<link rel="stylesheet dns-prefetch preconnect preload prefetch" as="style" href="https://sdn-techtalk.com/css/style.min.8b863a6add4baedb36010f4233f6bd7badbf22947bbada8623ee59ddb27c54b1.css" integrity="sha256-i4Y6at1Lrts2AQ9CM/a9e62/IpR7utqGI+5Z3bJ8VLE=" crossorigin="anonymous">
+	
+<link rel="stylesheet" href="https://cdn.kiprotect.com/klaro/latest/klaro.css" />
+
+
+<script defer src="https://cdn.kiprotect.com/klaro/latest/klaro.js"></script>
+
+
+<script>
+var klaroConfig = {
+    version: 1,
+    elementID: 'klaro',
+    storageMethod: 'cookie',
+    cookieName: 'klaro-consent',
+    cookieExpiresAfterDays: 365,
+    mustConsent: true,
+    noticeAsModal: true,
+    acceptAll: true,
+
+    services: [
+        {
+            name: 'google-analytics',
+            title: 'Google Analytics',
+            purposes: ['analytics'],
+            default: false,
+
+            callback: function(consent) {
+                if (consent) {
+                    loadGA();
+                }
+            }
+        }
+    ]
+};
+
+function loadGA() {
+    if (window.gaLoaded) return;
+    window.gaLoaded = true;
+
+    var s = document.createElement('script');
+    s.src = "https://www.googletagmanager.com/gtag/js?id=G-FY3KXDLF98";
+    s.async = true;
+    document.head.appendChild(s);
+
+    s.onload = function() {
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-FY3KXDLF98');
+    };
+}
+</script>
+</head>
+<body id="page">
+	<header id="site-header">
+		<div class="hdr-wrapper section-inner">
+			<div class="hdr-left">
+				<div class="site-branding">
+					<a href="https://sdn-techtalk.com/">SDN-Techtalk | Steven Schramm</a>
+				</div>
+				<nav class="site-nav hide-in-mobile"><a href="https://sdn-techtalk.com/posts/">Posts</a><a href="https://sdn-techtalk.com/about/">About Me</a></nav>
+			</div>
+			<div class="hdr-right hdr-icons">
+				<span class="hdr-links hide-in-mobile"><a href="https://www.linkedin.com/in/steven-schramm-87083113a" target="_blank" rel="noopener me" title="Linkedin"><svg xmlns="http://www.w3.org/2000/svg" class="feather" width="24" height="24" viewBox="0 0 24 24" fill="none"
+   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+   <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path>
+   <rect x="2" y="9" width="4" height="12"></rect>
+   <circle cx="4" cy="4" r="2"></circle>
+</svg></a></span><button id="share-btn" class="hdr-btn" title=""><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-share-2">
+      <circle cx="18" cy="5" r="3"></circle>
+      <circle cx="6" cy="12" r="3"></circle>
+      <circle cx="18" cy="19" r="3"></circle>
+      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+   </svg></button>
+ 
+<div id="share-links" class="animated fast">
+    
+    
+    
+    
+    <ul>
+        <li>
+            <a href="https://twitter.com/intent/tweet?hashtags=hermit2&amp;url=https%3a%2f%2fsdn-techtalk.com%2fposts%2fvcf911-lab-with-claude%2f&amp;text=VCF%209.1.1%20-%20Building%20a%20nested%20lab%20together%20with%20Claude" target="_blank" rel="noopener" aria-label="Share on X"><svg xmlns="http://www.w3.org/2000/svg" class="feather" width="24" height="24" viewBox="0 0 24 24" fill="none"
+   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+   <path class="st0" d="m21.3 21.1 -11.4 -18.2h-7.2l11.4 18.2zm-18.6 0 7.2 -6.6m4.2 -5 7.2 -6.6" />
+</svg></a>
+        </li>
+        <li>
+            <a href="https://facebook.com/sharer/sharer.php?u=https%3a%2f%2fsdn-techtalk.com%2fposts%2fvcf911-lab-with-claude%2f" target="_blank" rel="noopener" aria-label="Share on Facebook"><svg xmlns="http://www.w3.org/2000/svg" class="feather" width="24" height="24" viewBox="0 0 24 24" fill="none"
+   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+   <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path>
+</svg></a>
+        </li>
+        <li>
+            <a href="mailto:?subject=VCF%209.1.1%20-%20Building%20a%20nested%20lab%20together%20with%20Claude&amp;body=https%3a%2f%2fsdn-techtalk.com%2fposts%2fvcf911-lab-with-claude%2f" target="_self" rel="noopener" aria-label="Share on Email"><svg xmlns="http://www.w3.org/2000/svg" class="feather" width="24" height="24" viewBox="0 0 24 24" fill="none"
+   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+   <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+   <polyline points="22,6 12,13 2,6"></polyline>
+</svg></a>
+        </li>
+        <li>
+            <a href="https://www.linkedin.com/shareArticle?mini=true&amp;url=https%3a%2f%2fsdn-techtalk.com%2fposts%2fvcf911-lab-with-claude%2f&amp;source=https%3a%2f%2fsdn-techtalk.com%2f&amp;title=VCF%209.1.1%20-%20Building%20a%20nested%20lab%20together%20with%20Claude&amp;summary=VCF%209.1.1%20-%20Building%20a%20nested%20lab%20together%20with%20Claude%2c%20by%20Steven%20Schramm%0a%0a%3cnil%3e%0a" target="_blank" rel="noopener" aria-label="Share on LinkedIn"><svg xmlns="http://www.w3.org/2000/svg" class="feather" width="24" height="24" viewBox="0 0 24 24" fill="none"
+   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+   <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path>
+   <rect x="2" y="9" width="4" height="12"></rect>
+   <circle cx="4" cy="4" r="2"></circle>
+</svg></a>
+        </li>
+        <li>
+            <a href="#" onclick="linkShare(&#34;VCF 9.1.1 - Building a nested lab together with Claude&#34;,&#34;https://sdn-techtalk.com/posts/vcf911-lab-with-claude/&#34;,&#34;VCF 9.1.1 - Building a nested lab together with Claude, by Steven Schramm\n\n\u003cnil\u003e\n&#34;); return false;" target="_self" rel="noopener" aria-label="Copy Link"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-copy">
+      <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+   </svg></a>
+        </li>
+    </ul>
+</div><button id="menu-btn" class="hdr-btn" title=""><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+   </svg></button>
+			</div>
+		</div>
+	</header>
+	<div id="mobile-menu" class="animated fast">
+		<ul>
+			<li><a href="https://sdn-techtalk.com/posts/">Posts</a></li>
+			<li><a href="https://sdn-techtalk.com/about/">About Me</a></li>
+		</ul>
+	</div>
+
+
+	<main class="site-main section-inner animated fadeIn faster"><article class="thin">
+			<header class="post-header">
+				<div class="post-meta"><span>Nov 23, 2026</span></div>
+				<h1>VCF 9.1.1 - Building a nested lab together with Claude</h1>
+			</header>
+			<div class="post-info"><p><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+   stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-feather">
+   <path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"></path>
+   <line x1="16" y1="8" x2="2" y2="22"></line>
+   <line x1="17.5" y1="15" x2="9" y2="15"></line>
+</svg><a href="/about/" target="_blank">Steven Schramm</a></p>
+<p><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-tag meta-icon">
+      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+      <line x1="7" y1="7" x2="7" y2="7"></line>
+   </svg><span class="tag"><a href="https://sdn-techtalk.com/tags/vcf">VCF</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/nested-lab">nested lab</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/vmware">vmware</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/network">network</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/nsx">nsx</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/nsx-9">NSX 9</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/vpc">VPC</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/vks">VKS</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/avi">AVI</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/vdefend">vDefend</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/ai">AI</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/claude">Claude</a></span></p>
+<p><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-file-text">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+      <polyline points="14 2 14 8 20 8"></polyline>
+      <line x1="16" y1="13" x2="8" y2="13"></line>
+      <line x1="16" y1="17" x2="8" y2="17"></line>
+      <polyline points="10 9 9 9 8 9"></polyline>
+   </svg>4015 Words
+     Words // ReadTime
+    
+    
+    
+    18 Minutes, 15 Seconds</p>
+<p><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-calendar">
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+      <line x1="16" y1="2" x2="16" y2="6"></line>
+      <line x1="8" y1="2" x2="8" y2="6"></line>
+      <line x1="3" y1="10" x2="21" y2="10"></line>
+   </svg>2026-11-23 20:00 &#43;0100</p></div>
+			<hr class="post-end">
+			<div class="content">
+				<h2 id="introduction">Introduction<a href="#introduction" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h2>
+<p>In my previous blog posts I wrote about VKS with NSX VPCs and the integration of AVI. All of those labs were built the classic way: reading documentation, clicking through wizards, writing API calls by hand and troubleshooting with packet captures late in the evening.
+This time I tried something different. I built a complete VCF 9.1.1 lab together with an AI assistant, <a href="https://claude.com/claude-code">Claude Code</a> from Anthropic, running directly on the jumphost of the lab.</p>
+<p>The lab is a nested lab on top of <code>VCF Automation</code>. All VMs of the lab, including the nested ESX hosts, the router and the jumphost, are VM Service VMs in a single VCF Automation namespace of our physical VCF environment. The VLANs for management, vMotion, vSAN, TEP and the external network are provided by VPC subnets and VLAN bindings of the outer NSX.
+So the full stack from the nested ESX hosts up to VKS guest clusters with a default DROP firewall policy was created out of a single VCF Automation namespace.</p>
+<p>The way of working was simple. I defined the goals and conditions for each step, for example &ldquo;deploy a VKS Supervisor with NSX VPC and AVI, size Medium, single node, management on <code>vpc-mgmt01</code>&rdquo;. Claude translated those goals into API calls against VCF Automation, the VCF Installer, SDDC Manager, vCenter, NSX, AVI and VCF Operations, watched the deployments, collected logs and maintained a problem log for everything which did not work as expected.
+I stayed in control of the decisions. Every change with a wider impact, like silencing a vSAN health check or enabling the vDefend DFW cluster-wide, was discussed first. Further I corrected Claude more than once, and some of those corrections are part of this blog post, since they are as interesting as the results.</p>
+<p>This blog post covers three topics:</p>
+<ul>
+<li>the architecture of the lab and the versions used</li>
+<li>the challenges we solved along the way and the points that are still open</li>
+<li>what troubleshooting together with an AI looks like in practice, using a real example: the Supervisor node that was not reachable, the static ARP workaround and the <code>rp_filter</code> setting that turned out to be the cause</li>
+</ul>
+<h2 id="architectural-overview-of-the-lab">Architectural overview of the lab<a href="#architectural-overview-of-the-lab" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h2>
+<p>The following drawing shows the lab in a high level overview.
+The outer layer is the VCF Automation namespace with the jumphost, the VyOS router, the VCF Installer and the four nested ESX hosts.
+Inside the nested VCF 9.1.1 management domain <code>vcf-m01</code> there are two NSX projects. The <code>default</code> project hosts the VKS Supervisor <code>sup01</code> on the public VPC subnet <code>public01</code>. The custom project <code>tenant01</code> hosts two VKS guest clusters in the VPC <code>vpc-t01</code>, protected by a vDefend DFW policy with a default DROP rule.
+Both projects are using a <code>distributed transit gateway</code> and share the same external IP block <code>10.0.14.0/23</code> on VLAN 1614.</p>
+<p><a href="lab-overview.png"><img src="lab-overview.png" alt="lab-overview"></a></p>
+<p>The jumphost is the central point of the lab. It serves DNS (dnsmasq), NTP and SFTP for all components and runs Claude Code as well as a webtop desktop for the browser based UIs.
+Claude works in a dedicated working folder on the jumphost, which grew during the project to a small infrastructure as code repository:</p>
+<ul>
+<li><code>bin/</code> helper scripts for the REST APIs of vCenter, NSX, SDDC Manager, AVI, the fleet lifecycle and the VCF Automation VM Service</li>
+<li><code>nsx/</code>, <code>dfw/</code>, <code>wcp/</code> all JSON specifications sent to the APIs</li>
+<li><code>manifests/</code> the VM Service manifests for the lab VMs and the VKS cluster manifests</li>
+<li><code>drawings/</code> problem reports and diagrams</li>
+<li><code>PROBLEMS.md</code> the problem log with open, mitigated, accepted and solved problems</li>
+</ul>
+<p>Especially the problem log turned out to be very valuable. Every problem got an ID, a status, the cause and the fix. Since the conversation context of an AI session is limited, this file was also the memory of the project. After a context reset Claude continued exactly at the point where we stopped.</p>
+<h2 id="versions-used">Versions used<a href="#versions-used" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h2>
+<p>The following versions were used in the lab. All versions were read directly from the APIs of the components.</p>
+<table>
+  <thead>
+      <tr>
+          <th>Component</th>
+          <th>Version</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>VCF</td>
+          <td>9.1.1</td>
+      </tr>
+      <tr>
+          <td>VCF Installer / SDDC Manager</td>
+          <td>9.1.1.0200.25801071</td>
+      </tr>
+      <tr>
+          <td>ESX (nested)</td>
+          <td>9.1.1.0.25714478</td>
+      </tr>
+      <tr>
+          <td>vCenter</td>
+          <td>9.1.1.0100.25784172</td>
+      </tr>
+      <tr>
+          <td>NSX</td>
+          <td>9.1.1.0100.25762940</td>
+      </tr>
+      <tr>
+          <td>VCF Operations</td>
+          <td>9.1.1.0100.25795063</td>
+      </tr>
+      <tr>
+          <td>VCF Services Platform (VSP)</td>
+          <td>9.1.1.0100.25801571</td>
+      </tr>
+      <tr>
+          <td>Fleet lifecycle</td>
+          <td>9.1.1.0200.25801070</td>
+      </tr>
+      <tr>
+          <td>Fleet depot</td>
+          <td>9.1.1.0200.25801072</td>
+      </tr>
+      <tr>
+          <td>SDDC lifecycle (instance)</td>
+          <td>9.1.1.0200.25801981</td>
+      </tr>
+      <tr>
+          <td>Identity broker (VIDB)</td>
+          <td>9.1.1.0.25679886</td>
+      </tr>
+      <tr>
+          <td>Log management (OPS_LOGS)</td>
+          <td>9.1.1.0100.25795095</td>
+      </tr>
+      <tr>
+          <td>AVI Load Balancer</td>
+          <td>32.1.3 (build 9105), single node controller</td>
+      </tr>
+      <tr>
+          <td>Supervisor</td>
+          <td>v1.34.9+vmware.1-vsc9.1.1.0100-25784172</td>
+      </tr>
+      <tr>
+          <td>VKS Supervisor service</td>
+          <td>3.7.1</td>
+      </tr>
+      <tr>
+          <td>VKS Kubernetes release (VKr)</td>
+          <td>v1.34.11+vmware.2-vkr.3</td>
+      </tr>
+      <tr>
+          <td>Jumphost</td>
+          <td>Ubuntu 24.04.4 LTS</td>
+      </tr>
+      <tr>
+          <td>AI assistant</td>
+          <td>Claude Code with Claude Opus 5.5</td>
+      </tr>
+  </tbody>
+</table>
+
+    <aside class="admonition info">
+        <div class="admonition-title">
+            <div class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-info">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="16" x2="12" y2="12"></line>
+      <line x1="12" y1="8" x2="12.01" y2="8"></line>
+   </svg></div><b>Mixed patch levels</b>
+        </div>
+        <div class="admonition-content">The VCF Installer <code>9.1.1.0200</code> automatically selects the <code>9.1.1.0100</code> bundles for NSX, vCenter, VCF Operations and VSP. Therefore the patch levels are mixed. The 9.1.1.0 GA bundles of fleet and SDDC lifecycle were not available in the offline depot, so the 0200 versions were used.</div>
+    </aside>
+<h2 id="the-journey">The journey<a href="#the-journey" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h2>
+<p>From the first VM to the last component, the lab took three days of elapsed time. The real working time was much shorter, though. Many tasks ran for hours in the background, like bundle downloads, the bring-up or the resizing of the ESX hosts, and a part of the time I simply spent testing and playing around with Claude to see how it works.
+The following list gives a rough overview of the different steps.</p>
+<ol>
+<li><strong>Lab foundation in VCF Automation.</strong> VPC subnets and VLAN bindings for the VLANs 1610 to 1614, VyOS router, jumphost, VCF Installer and three nested ESX hosts, all deployed as VM Service VMs over the Kubernetes API of the namespace.</li>
+<li><strong>VCF bring-up.</strong> Offline depot, bundle downloads and the bring-up of the management domain <code>vcf-m01</code> with 312 subtasks in round about 8 hours.</li>
+<li><strong>Cluster expansion.</strong> A fourth ESX host <code>esx04</code> was commissioned and added to the cluster. Afterwards all hosts were resized from 96 GiB to 128 GiB RAM.</li>
+<li><strong>NSX VPC networking.</strong> Distributed VLAN connection, VNA cluster as service gateway, distributed transit gateway <code>dtgw01</code>, VPC connectivity profile and the management VPC <code>vpc-mgmt01</code>.</li>
+<li><strong>AVI.</strong> Single node AVI controller deployed via SDDC Manager, NSX cloud in VPC mode.</li>
+<li><strong>VKS Supervisor.</strong> Supervisor <code>sup01</code> with NSX VPC networking and AVI.</li>
+<li><strong>Custom NSX project.</strong> Project <code>tenant01</code> sharing the same external IP block, an own distributed transit gateway, VPC, vSphere namespace and VKS guest cluster.</li>
+<li><strong>DFW automation.</strong> vDefend DFW rules based on dynamic tag membership, which allow new VKS clusters to be deployed with a default DROP rule.</li>
+<li><strong>Log management.</strong> Deployment of Log management as VSP component, syslog forwarding of all ESX hosts and NSX, logging enabled for all DFW rules.</li>
+</ol>
+<h2 id="challenges-and-problems-we-solved">Challenges and problems we solved<a href="#challenges-and-problems-we-solved" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h2>
+<p>During the journey the problem log grew to more than 60 entries. Most of them were small things, but some were real challenges. The following table shows a selection.</p>
+<table>
+  <thead>
+      <tr>
+          <th>Area</th>
+          <th>Problem</th>
+          <th>Cause and solution</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>Offline depot</td>
+          <td>Bundle downloads failed with checksum mismatches</td>
+          <td>The depot is a simple HTTP server without support for range requests. Parallel or resumed downloads corrupt the files. Solved with sequential downloads and retries.</td>
+      </tr>
+      <tr>
+          <td>Nested ESX</td>
+          <td>Commission validation failed: &ldquo;Host must have only Management tag enabled on the VMkernel&rdquo;</td>
+          <td>The nested ESX appliance template tags <code>vmk0</code> with vMotion and vSAN. Tags removed with <code>esxcli vsan network remove -i vmk0</code>.</td>
+      </tr>
+      <tr>
+          <td>Cluster expansion</td>
+          <td>Validation failed: &ldquo;license key cannot be provided&rdquo;</td>
+          <td>VCF 9.1 requires the explicit flag <code>deployWithoutLicenseKeys: true</code>.</td>
+      </tr>
+      <tr>
+          <td>Host resize</td>
+          <td>vMotion of a VSP node stuck at 56 % for one hour, maintenance mode hanging</td>
+          <td>Stale migration state in vCenter, in the HA agent and in the VMX process of the VM itself. Only a cold migration of the VM cleared it. Lesson learned: if a vMotion is stuck at the same percentage for more than 10 minutes, check the <code>vmkernel.log</code> of the source host.</td>
+      </tr>
+      <tr>
+          <td>AVI</td>
+          <td>AVI bundle download failed with 404 from <code>dl.broadcom.com</code></td>
+          <td>SDDC Manager 9.1 downloads only from the fleet software depot, which was connected to the Broadcom online depot instead of the offline depot. Solved by switching the depot connection in VCF Operations.</td>
+      </tr>
+      <tr>
+          <td>AVI</td>
+          <td>Three controller nodes do not fit into the lab</td>
+          <td>Single node AVI cluster by using an undocumented SDDC Manager feature flag. Not supported, but fine for a lab.</td>
+      </tr>
+      <tr>
+          <td>NSX</td>
+          <td>Default project and default VPC connectivity profile cannot be changed</td>
+          <td>Both are system defined objects. Solved with an own distributed transit gateway and connectivity profile in the default project.</td>
+      </tr>
+      <tr>
+          <td>NSX projects</td>
+          <td>Connectivity profile in <code>tenant01</code> rejected, since the VNA cluster is out of the project scope. Sharing via <code>/infra/shares</code> is not allowed for VNA clusters</td>
+          <td>The VNA cluster must be assigned to the project with <code>site_infos.edge_cluster_paths</code>.</td>
+      </tr>
+      <tr>
+          <td>vSphere Pods</td>
+          <td>Spherelet installation via vLCM failed every minute</td>
+          <td>vSAN health check &ldquo;NVMe device is VMware certified&rdquo; was yellow, since a nested NVMe controller is not on the HCL. Solved by silencing the check <code>nvmeonhcl</code> after my approval.</td>
+      </tr>
+      <tr>
+          <td>DFW</td>
+          <td>Project groups reject the member type <code>VpcSubnetPort</code></td>
+          <td>Member type <code>SegmentPort</code> with the same tags works for VPC subnet ports.</td>
+      </tr>
+      <tr>
+          <td>DFW</td>
+          <td>New VKS cluster blocked with default DROP, although rules for the cluster API VIP existed</td>
+          <td>A new AVI VIP is only learned on the service engine port after the virtual service is up. This is a chicken-and-egg problem during <code>kubeadm init</code>. Solved with a static group for the external IP block.</td>
+      </tr>
+      <tr>
+          <td>DFW</td>
+          <td>Node egress to Supervisor, DNS and NTP dropped, although allowed at the node</td>
+          <td>The packet is evaluated by the DFW a second time after SNAT on a hidden transit port of the VNA, now with the SNAT IP as source. Solved with mirror rules using the external IP block as source.</td>
+      </tr>
+      <tr>
+          <td>Log management</td>
+          <td>Plain syslog on TCP/UDP 514 not working</td>
+          <td>The gateway maps 514 to the pod port 5514, but nothing listens there. ESX uses TLS on port 1514, NSX uses LI-TLS on port 9543.</td>
+      </tr>
+      <tr>
+          <td>Log management</td>
+          <td>Log management installed via API was not usable in VCF Operations (Operate, Logs redirected to the component installation)</td>
+          <td>The backend API bypasses the VCF Operations wizard and the integration in VCF Operations is never created. Removed with the procedure of KB 460076 and installed again via the wizard.</td>
+      </tr>
+  </tbody>
+</table>
+<h3 id="shared-external-ip-block-between-nsx-projects">Shared external IP block between NSX projects<a href="#shared-external-ip-block-between-nsx-projects" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h3>
+<p>One of the validations I was especially interested in was whether a custom NSX project can use the same external IP block as the default project.
+The answer is yes. NSX automatically creates a read-only share <code>default-tenant01</code> for the IP block and the distributed VLAN connection. The allocations from <code>10.0.14.0/23</code> are unique and sequential across both projects, and the same distributed VLAN connection can be attached to two distributed transit gateways.
+AVI automatically imports the project as AVI tenant <code>tenant01</code> with an own <code>Default-Group</code>. The settings of the admin tenant are not inherited, so the default values for buffer service engines and virtual services per service engine are used. In my lab this means two additional service engines.</p>
+<h3 id="dfw-automation-for-vks">DFW automation for VKS<a href="#dfw-automation-for-vks" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h3>
+<p>The default DFW rule of a project is often set to DROP. In this case the deployment of a new VKS cluster fails, if there are not the right rules in place. The goal was to create the rules once and allow every new VKS cluster by default.</p>
+<p>The VKS node VMs do not get NSX VM tags. But the VPC subnet ports of the nodes are tagged by CAPI, CAPV and the NSX operator, for example <code>capv.vmware.com/cluster.role</code> with the values <code>controlplane</code> or <code>node</code>. Therefore the groups are based on segment ports and the membership criteria use those tags. Static IP based groups are only used where it is required, like for the Supervisor API VIP, DNS/NTP and the external IP block.</p>
+<p>The result is the policy <code>vks-baseline</code> with 16 rules. A new cluster <code>vks-t02</code> was deployed successfully with the default rule set to DROP and joined the groups automatically.</p>
+<p><a href="vks-dfw.png"><img src="vks-dfw.png" alt="vks-dfw"></a></p>
+
+    <aside class="admonition warning">
+        <div class="admonition-title">
+            <div class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-alert-circle">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="8" x2="12" y2="12"></line>
+      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+   </svg></div><b>Traceflow instead of rule statistics</b>
+        </div>
+        <div class="admonition-content">During the validation the rule statistics of the new policy stayed at 0, although traffic was allowed. The NSX Traceflow API was much more reliable to validate which rule is hit. The Traceflow API requires a source and destination MAC address. For traffic to the VPC gateway the destination MAC is the virtual MAC <code>02:50:56:56:44:52</code>.</div>
+    </aside>
+<h2 id="open-points">Open points<a href="#open-points" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h2>
+<p>Not everything is solved yet, otherwise it would be boring. The following points are still open.</p>
+<ul>
+<li><strong>Supervisor node reachability (P-16).</strong> The validated cause and the details are described in the next chapter. At the moment the workaround is a runtime setting on the Supervisor node, which is not persistent.</li>
+<li><strong>Gateway of the public VPC subnet not reachable from the external VLAN (P-01).</strong> With a distributed transit gateway the gateway IP of a public VPC subnet does not answer ARP from the external VLAN, while VM IPs and NAT IPs are reachable. My working hypothesis is that in the distributed model the gateway exists on every host with the same virtual MAC and NSX only answers ARP for IPs in use. This is not confirmed by documentation yet.</li>
+<li><strong>Log management on syslog port 514.</strong> Plain syslog is not usable in my installation. TLS works fine.</li>
+<li><strong>Log management API login.</strong> The local admin is rejected by the Log management API, so the event level verification was done in the VCF Operations UI.</li>
+<li><strong>AVI license.</strong> The controller runs on an evaluation license, which expires on 2026-12-21.</li>
+<li><strong>Fleet lifecycle errors.</strong> Some fleet lifecycle API calls return HTTP 500 errors, which are not analyzed yet.</li>
+<li><strong>Backups.</strong> The SFTP target on the jumphost exists, but it is not configured in SDDC Manager and NSX.</li>
+</ul>
+<h2 id="validating-problems-together-with-ai">Validating problems together with AI<a href="#validating-problems-together-with-ai" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h2>
+<p>This is the part I was most curious about. Deploying components with an API is something an AI assistant does well, if the API is documented. But what about troubleshooting a problem where the documentation does not help?</p>
+<p>The best example in this lab was the reachability problem of the Supervisor node.</p>
+<h3 id="the-symptom">The symptom<a href="#the-symptom" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h3>
+<p>The Supervisor <code>sup01</code> was deployed with the management network on the public VPC subnet <code>public01</code> (<code>10.0.14.16/28</code>, gateway <code>10.0.14.17</code>) with five static IPs starting at <code>10.0.14.20</code>.
+The Supervisor control plane VM gets two IPs on <code>eth0</code>: the floating IP <code>10.0.14.20</code> and the node IP <code>10.0.14.21</code>.
+During the enablement the health check of vCenter failed with the following message.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-Plaintext" data-lang="Plaintext"><span class="line"><span class="cl">Cluster … is unhealthy: Get &#34;http://localhost:1080/external-cert/http2/10.0.14.21/6443/version&#34;: … Client.Timeout exceeded
+</span></span></code></pre></div><p>From the jumphost and the VyOS router the floating IP <code>.20</code> was reachable, but the node IP <code>.21</code> did not answer at all. The ARP entry for <code>.21</code> on the VyOS router stayed <code>INCOMPLETE</code>.
+Since the Supervisor uses <code>.21</code> as source IP for all outgoing traffic, it could not reach vCenter, AVI or DNS. The AVI Kubernetes Operator in the Supervisor even deleted its credentials secret after a login timeout.</p>
+<h3 id="step-1-workaround-first">Step 1: Workaround first<a href="#step-1-workaround-first" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h3>
+<p>To get the enablement done, Claude set a static ARP entry for <code>10.0.14.21</code> on the VyOS router. The deployment continued and the Supervisor was running 20 minutes later.
+That is the point where many of us would stop. It works, the lab is up. But a static ARP entry breaks with every redeployment of the Supervisor VM, since the MAC address changes.</p>
+<p>So I asked Claude to remove the static ARP entry and to validate why <code>.20</code> is working, but <code>.21</code> is not.</p>
+<h3 id="step-2-a-wrong-first-conclusion">Step 2: A wrong first conclusion<a href="#step-2-a-wrong-first-conclusion" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h3>
+<p>The first conclusion of Claude was that NSX never learns the IP <code>.21</code>. I was not convinced, since in my blog post <a href="https://sdn-techtalk.com/posts/vks-vpc/">&ldquo;VCF 9 - VKS with NSX VPCs&rdquo;</a> I had exactly the same design with the Supervisor management network inside the external IP block, and I never faced this issue.</p>
+<p>After pointing Claude to the blog, it checked the NSX segment port again and corrected itself: NSX holds both IPs <code>.20</code> and <code>.21</code> as realized bindings, learned from VMware Tools and ARP snooping. So NSX knows where <code>.21</code> is. The problem must be somewhere else.</p>
+<p>This is an important learning. An AI assistant can be confidently wrong, just like a colleague. My own experience from the previous lab was the hint which brought the analysis back on track.</p>
+<h3 id="step-3-packet-captures-on-both-sides">Step 3: Packet captures on both sides<a href="#step-3-packet-captures-on-both-sides" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h3>
+<p>Claude captured the ARP traffic at the same time on <code>eth0</code> of the Supervisor VM and on the VLAN interface of the VyOS router.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-Plaintext" data-lang="Plaintext"><span class="line"><span class="cl"># guest eth0: the VPC gateway asks for .21, the guest never replies
+</span></span><span class="line"><span class="cl">15:27:01.711 02:50:56:56:44:52 &gt; ff:ff:ff:ff:ff:ff ARP Request who-has 10.0.14.21 tell 10.0.14.17
+</span></span><span class="line"><span class="cl">15:27:02.734 02:50:56:56:44:52 &gt; ff:ff:ff:ff:ff:ff ARP Request who-has 10.0.14.21 tell 10.0.14.17
+</span></span><span class="line"><span class="cl"># guest eth0: gratuitous ARP for the floating IP, every 5 s
+</span></span><span class="line"><span class="cl">15:27:06.102 00:50:56:bb:f7:9d &gt; ff:ff:ff:ff:ff:ff ARP Reply 10.0.14.20 is-at 00:50:56:bb:f7:9d
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"># VyOS eth1.1614: .20 answered in 0.1 ms (request not seen on the guest), .21 never answered
+</span></span><span class="line"><span class="cl">15:27:07.227817 04:50:56:00:10:01 &gt; ff:ff:ff:ff:ff:ff ARP Request who-has 10.0.14.20 tell 10.0.14.1
+</span></span><span class="line"><span class="cl">15:27:07.227917 00:50:56:bb:f7:9d &gt; 04:50:56:00:10:01 ARP Reply 10.0.14.20 is-at 00:50:56:bb:f7:9d
+</span></span><span class="line"><span class="cl">15:27:08.236322 04:50:56:00:10:01 &gt; ff:ff:ff:ff:ff:ff ARP Request who-has 10.0.14.21 tell 10.0.14.1
+</span></span></code></pre></div><p>The captures show two things.
+The ARP request for <code>.20</code> never reaches the VM. The ESX host answers it within 0.1 ms, because the VM sends a gratuitous ARP for the floating IP every 5 seconds and NSX learns it from there.
+For <code>.21</code> the distributed VPC gateway sends real ARP requests <code>who-has 10.0.14.21 tell 10.0.14.17</code> to the VM. The requests arrive at <code>eth0</code>, but the VM never replies. So the problem is inside the Supervisor VM.</p>
+<h3 id="step-4-the-routing-policy-inside-the-supervisor">Step 4: The routing policy inside the Supervisor<a href="#step-4-the-routing-policy-inside-the-supervisor" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h3>
+<p>The routing configuration of the Supervisor VM shows the reason.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-Plaintext" data-lang="Plaintext"><span class="line"><span class="cl"># ip rule
+</span></span><span class="line"><span class="cl">0:      from all lookup local
+</span></span><span class="line"><span class="cl">0:      from all to 172.31.0.0/16 lookup 200
+</span></span><span class="line"><span class="cl">0:      from all to 10.0.14.0/23 lookup 200
+</span></span><span class="line"><span class="cl">0:      from 172.28.0.2 lookup 200
+</span></span><span class="line"><span class="cl">0:      from all to 172.29.0.0/16 lookup 200
+</span></span><span class="line"><span class="cl">0:      from all to 10.0.14.10 lookup 200
+</span></span><span class="line"><span class="cl">32766:  from all lookup main
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"># ip route show table 200
+</span></span><span class="line"><span class="cl">default via 172.28.0.1 dev eth1 proto static
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"># reverse path check as the kernel runs it for an ARP request on eth0
+</span></span><span class="line"><span class="cl">ip route get 10.0.14.21 from 10.0.14.17 iif eth0
+</span></span><span class="line"><span class="cl">RTNETLINK answers: Invalid cross-device link
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"># sysctl
+</span></span><span class="line"><span class="cl">net.ipv4.conf.all.rp_filter = 1    net.ipv4.conf.eth0.rp_filter = 1
+</span></span></code></pre></div><p>There is a policy rule for the complete external IP block <code>10.0.14.0/23</code> which points to table <code>200</code>, and table <code>200</code> routes via the workload interface <code>eth1</code>.
+The management gateway <code>10.0.14.17</code> is part of this block. So from the kernel point of view the gateway is reachable via <code>eth1</code>, but the ARP request arrives on <code>eth0</code>. With strict reverse path filtering (<code>rp_filter=1</code>) the kernel drops the request silently.</p>
+<p>Claude also found where the rule is coming from. The update controller of the Supervisor (<code>/usr/lib/vmware-wcp/update-controller/network_setting.py</code>) reads the NSX operator resource <code>IPBlocksInfo</code> and creates one rule per external and private transit gateway CIDR for VPC based Supervisors.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-Plaintext" data-lang="Plaintext"><span class="line"><span class="cl"># kubectl get ipblocksinfos -o yaml
+</span></span><span class="line"><span class="cl">kind: IPBlocksInfo
+</span></span><span class="line"><span class="cl">metadata: { name: ip-blocks-info }
+</span></span><span class="line"><span class="cl">externalIPCIDRs:   [ 10.0.14.0/23 ]
+</span></span><span class="line"><span class="cl">privateTGWIPCIDRs: [ 172.31.0.0/16 ]
+</span></span></code></pre></div><p>The intention of the rule is clear: traffic to load balancer VIPs and SNAT IPs of the VPCs should leave via the workload network. But since the management subnet <code>public01</code> was carved out of the same external IP block, the rule also catches the management gateway.</p>
+<p>The following drawing shows the complete flow.</p>
+<p><a href="sup01-arp.png"><img src="sup01-arp.png" alt="sup01-arp"></a></p>
+<h3 id="step-5-validation-with-a-single-change">Step 5: Validation with a single change<a href="#step-5-validation-with-a-single-change" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h3>
+<p>A cause is only validated if a test proves it. The test was a single runtime change on the Supervisor VM after my approval: reverse path filtering set to loose mode.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-Plaintext" data-lang="Plaintext"><span class="line"><span class="cl">sysctl -w net.ipv4.conf.all.rp_filter=2 net.ipv4.conf.eth0.rp_filter=2
+</span></span></code></pre></div><p>No change in NSX, on the VyOS router or in vCenter. The result was immediately visible.</p>
+<table>
+  <thead>
+      <tr>
+          <th>Check</th>
+          <th>rp_filter = 1</th>
+          <th>rp_filter = 2</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>VyOS ARP for 10.0.14.21</td>
+          <td>INCOMPLETE, no reply</td>
+          <td>reply with the VM MAC</td>
+      </tr>
+      <tr>
+          <td>Jumphost to 10.0.14.21 ping / 6443</td>
+          <td>no reply</td>
+          <td>reply / HTTP 401</td>
+      </tr>
+      <tr>
+          <td>Supervisor to vCenter, AVI, DNS</td>
+          <td>timeout</td>
+          <td>working</td>
+      </tr>
+      <tr>
+          <td>Supervisor Kubernetes status</td>
+          <td>NCP in CrashLoopBackOff</td>
+          <td>READY after 4 minutes</td>
+      </tr>
+  </tbody>
+</table>
+
+    <aside class="admonition warning">
+        <div class="admonition-title">
+            <div class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-alert-circle">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="8" x2="12" y2="12"></line>
+      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+   </svg></div><b>Not persistent</b>
+        </div>
+        <div class="admonition-content">The <code>rp_filter</code> change is a runtime setting. It is lost after a reboot, redeployment or upgrade of the Supervisor and it is not supported. I decided to keep it non-persistent on purpose and to fix the design instead.</div>
+    </aside>
+<p>The possible solutions are:</p>
+<ul>
+<li>Use a management network for the Supervisor outside of the external IP block, for example a VLAN backed segment.</li>
+<li>Split the external IP block into two blocks, one for the management VPC and one for the VPC connectivity profile of the Supervisor.</li>
+<li>Report it to Broadcom, so the rule excludes the management subnet of the Supervisor.</li>
+</ul>
+<p>What is still unclear is why my VCF 9.0 lab from the earlier blog post worked with the same overlap. That lab used a centralized transit gateway on a T0 edge and the NSX native load balancer. Either the 9.0 Supervisor did not create this rule, or the centralized gateway resolved the node IP without ARP from the guest. Checking <code>ip rule</code> on a 9.0 Supervisor would answer this.</p>
+<h3 id="why-this-was-efficient">Why this was efficient<a href="#why-this-was-efficient" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h3>
+<p>The whole analysis from removing the static ARP entry to the validated cause took round about 15 minutes. Doing the same manually would have cost me a long evening. The efficiency came from a few things:</p>
+<ul>
+<li><strong>Parallel evidence collection.</strong> Packet captures on the guest and on the router at the same time, NSX port bindings, the routing policy of the guest and the source code of the update controller were collected and correlated in minutes.</li>
+<li><strong>Reading the product code.</strong> Finding the script which generates the rule and the NSX operator resource behind it is the kind of work which takes a lot of time manually, but is easy for an AI with shell access.</li>
+<li><strong>Hypothesis and proof.</strong> Claude did not stop at the first plausible explanation. The cause was proven with one minimal change, and the side effects of the change were documented as well.</li>
+<li><strong>Documentation for free.</strong> At the end I asked for a detailed problem report including a drawing, the validated cause and the environment parameters like the distributed transit gateway. Claude created it as PDF in a few minutes. The drawing in this blog post is taken from that report.</li>
+</ul>
+<p>But it also showed the limits.</p>
+<ul>
+<li>The first conclusion was wrong and needed my experience to be corrected.</li>
+<li>In the DFW part Claude first talked about VPC connectivity policies, which are an additional feature and not the same as the vDefend DFW. Again a correction from my side was needed.</li>
+<li>For Log management Claude first used the backend API for the installation. The component was running, but the integration in VCF Operations was missing. The lesson learned is to use the VCF Operations wizard for VCF management components.</li>
+<li>Some actions were blocked by the safety classifier of Claude Code, for example starting SSH on the ESX hosts or downloading tools from the internet. In those cases Claude used alternatives like the NSX Traceflow API or pyVmomi instead of working around the block. This is annoying sometimes, but I prefer it this way.</li>
+</ul>
+<h2 id="summary">Summary<a href="#summary" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h2>
+<p>Building this lab together with Claude was a really interesting experience.
+The biggest benefit is the speed. Three days of elapsed time, with a lot of it spent waiting for background tasks or experimenting with Claude, for a nested VCF 9.1.1 lab including NSX VPCs with distributed transit gateways, AVI, a VKS Supervisor, a custom NSX project with VKS guest clusters, DFW automation and Log management is something I would not have achieved alone in that time. Especially the API heavy parts, like the Supervisor enablement via vCenter API or the DFW groups and rules, were created much faster.</p>
+<p>The second benefit is the documentation. Every specification is stored as JSON, every problem is tracked in the problem log, and the reports and drawings were created on the fly. This blog post is based on exactly that documentation.</p>
+<p>The third benefit is the quality of troubleshooting. The Supervisor ARP problem showed that an AI assistant can do a structured analysis from the symptom to a validated root cause, if it is allowed to collect the evidence and is challenged by somebody who knows the technology.</p>
+<p>And that is also the most important learning. The AI does not replace the experience of an engineer. It was wrong a few times and confidently so. My role changed from typing API calls to defining goals, reviewing results, making decisions and challenging conclusions. For me this is a good deal.</p>
+<p>The open points like the Supervisor management network design, the gateway reachability of public VPC subnets and the AVI license will be part of the next steps. I am looking forward to continue this journey, and maybe in one of my next blog posts I will describe how they were solved.</p>
+
+			</div>
+			
+
+<div class="related-posts thin">
+	<h2>See Also</h2>
+	<ul>
+	
+	<li><a href="/posts/vks-vpc-avi/">VCF 9 - VKS with NSX VPCs and AVI</a></li>
+	
+	<li><a href="/posts/vks-vpc/">VCF 9 - VKS with NSX VPCs</a></li>
+	
+	<li><a href="/posts/nsxbridge-federation/">Is it possible to use the NSX bridge within NSX Federation to extend a network for a single global segment to a VLAN in multiple locations?</a></li>
+	
+	<li><a href="/posts/preserve-clientip/">AVI NSX Cloud - Is it possible to preserve the client IP for traffic forwarded by a One-Arm LoadBalancer?</a></li>
+	
+	<li><a href="/posts/multitep-ha/">Improving NSX Datacenter TEP performance and availability - Multi-TEP and TEP Group High Availability</a></li>
+	
+	</ul>
+</div>
+
+		</article>
+		<div class="post-nav thin">
+			<a class="next-post" href="https://sdn-techtalk.com/posts/vcf912-upgrade-with-claude/">
+				<span class="post-nav-label"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-arrow-left">
+      <line x1="19" y1="12" x2="5" y2="12"></line>
+      <polyline points="12 19 5 12 12 5"></polyline>
+   </svg>&nbsp;Newer</span><br><span>VCF 9.1.2 - Patching a VCF 9.1.1 environment together with Claude</span>
+			</a>
+			<a class="prev-post" href="https://sdn-techtalk.com/posts/vks-vpc-avi/">
+				<span class="post-nav-label">Older&nbsp;<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-arrow-right">
+      <line x1="5" y1="12" x2="19" y2="12"></line>
+      <polyline points="12 5 19 12 12 19"></polyline>
+   </svg></span><br><span>VCF 9 - VKS with NSX VPCs and AVI</span>
+			</a>
+		</div>
+		<div id="comments" class="thin"></div>
+	</main>
+
+<footer id="site-footer" class="section-inner thin animated fadeIn faster">
+	<p>
+		&copy; 2026 <a href="https://sdn-techtalk.com/">Steven Schramm</a>
+		&#183; COPYRIGHT Steven Schramm</p>
+
+</footer>
+<script async src="https://sdn-techtalk.com/js/bundle.min.c7c384e4d29d192bbac6811ae4660bb01767194a5bea56baca77e8260f93ea16.js" integrity="sha256-x8OE5NKdGSu6xoEa5GYLsBdnGUpb6la6ynfoJg+T6hY=" crossorigin="anonymous"></script><script async src="https://sdn-techtalk.com/js/link-share.min.24409a4f6e5537d70ffc55ec8f9192208d718678cb8638585342423020b37f39.js" integrity="sha256-JECaT25VN9cP/FXsj5GSII1xhnjLhjhYU0JCMCCzfzk=" crossorigin="anonymous"></script>
+</body>
+
+</html>

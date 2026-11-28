@@ -1,0 +1,646 @@
+
+
+<!DOCTYPE html>
+<html lang="en-us">
+<head><meta charset="UTF-8">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="X-UA-Compatible" content="ie=edge"><meta name="robots" content="index, follow"><link rel="author" href="/humans.txt">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="msapplication-TileImage" content="/mstile-144x144.png">
+<meta name="theme-color" content="#494f5c">
+<meta name="msapplication-TileColor" content="#494f5c">
+<link rel="mask-icon" href="/safari-pinned-tab.svg" color="#494f5c"><meta name="author" content="Steven Schramm">
+
+  <meta itemprop="name" content="VCF 9.1.2 - Patching a VCF 9.1.1 environment together with Claude">
+  <meta itemprop="description" content="Introduction In my last blog post I described how I built a nested VCF 9.1.1 lab together with the AI assistant Claude Code. Only one day after that post VCF 9.1.2 was released. A perfect opportunity to continue the journey and to find out how a complete patch of a VCF environment works with an AI assistant at my side.
+The lab contains all components which are typical for a VCF 9.1 management domain: VCF Operations with the fleet management components, the VCF Services Platform (VSP), SDDC Manager, vCenter, NSX with a VNA cluster as service gateway, four ESX hosts with vSAN, an AVI Load Balancer and a VKS Supervisor.">
+  <meta itemprop="datePublished" content="2026-11-28T10:00:00+01:00">
+  <meta itemprop="dateModified" content="2026-11-28T10:00:00+01:00">
+  <meta itemprop="wordCount" content="2981">
+  <meta itemprop="image" content="https://sdn-techtalk.com/images/thumbnail1.jpg">
+  <meta itemprop="keywords" content="VCF,VCF 9.1.2,Upgrade,Lifecycle,Vmware,NSX,NSX 9,VKS,AVI,AI,Claude"><meta property="og:url" content="https://sdn-techtalk.com/posts/vcf912-upgrade-with-claude/">
+  <meta property="og:site_name" content="SDN-Techtalk | Steven Schramm">
+  <meta property="og:title" content="VCF 9.1.2 - Patching a VCF 9.1.1 environment together with Claude">
+  <meta property="og:description" content="Introduction In my last blog post I described how I built a nested VCF 9.1.1 lab together with the AI assistant Claude Code. Only one day after that post VCF 9.1.2 was released. A perfect opportunity to continue the journey and to find out how a complete patch of a VCF environment works with an AI assistant at my side.
+The lab contains all components which are typical for a VCF 9.1 management domain: VCF Operations with the fleet management components, the VCF Services Platform (VSP), SDDC Manager, vCenter, NSX with a VNA cluster as service gateway, four ESX hosts with vSAN, an AVI Load Balancer and a VKS Supervisor.">
+  <meta property="og:locale" content="en_us">
+  <meta property="og:type" content="article">
+    <meta property="article:section" content="posts">
+    <meta property="article:published_time" content="2026-11-28T10:00:00+01:00">
+    <meta property="article:modified_time" content="2026-11-28T10:00:00+01:00">
+    <meta property="article:tag" content="VCF">
+    <meta property="article:tag" content="VCF 9.1.2">
+    <meta property="article:tag" content="Upgrade">
+    <meta property="article:tag" content="Lifecycle">
+    <meta property="article:tag" content="Vmware">
+    <meta property="article:tag" content="NSX">
+    <meta property="og:image" content="https://sdn-techtalk.com/images/thumbnail1.jpg">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://sdn-techtalk.com/images/thumbnail1.jpg">
+  <meta name="twitter:title" content="VCF 9.1.2 - Patching a VCF 9.1.1 environment together with Claude">
+  <meta name="twitter:description" content="Introduction In my last blog post I described how I built a nested VCF 9.1.1 lab together with the AI assistant Claude Code. Only one day after that post VCF 9.1.2 was released. A perfect opportunity to continue the journey and to find out how a complete patch of a VCF environment works with an AI assistant at my side.
+The lab contains all components which are typical for a VCF 9.1 management domain: VCF Operations with the fleet management components, the VCF Services Platform (VSP), SDDC Manager, vCenter, NSX with a VNA cluster as service gateway, four ESX hosts with vSAN, an AVI Load Balancer and a VKS Supervisor.">
+
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    "headline": "VCF 9.1.2 - Patching a VCF 9.1.1 environment together with Claude",
+    "name": "VCF 9.1.2 - Patching a VCF 9.1.1 environment together with Claude",
+    "description": "Introduction In my last blog post I described how I built a nested VCF 9.1.1 lab together with the AI assistant Claude Code. Only one day after that post VCF 9.1.2 was released. A perfect opportunity to continue the journey and to find out how a complete patch of a VCF environment works with an AI assistant at my side.\nThe lab contains all components which are typical for a VCF 9.1 management domain: VCF Operations with the fleet management components, the VCF Services Platform (VSP), SDDC Manager, vCenter, NSX with a VNA cluster as service gateway, four ESX hosts with vSAN, an AVI Load Balancer and a VKS Supervisor.\n",
+    "keywords": ["VCF", "VCF 9.1.2", "upgrade", "lifecycle", "vmware", "nsx", "NSX 9", "VKS", "AVI", "AI", "Claude"],
+    "articleBody": "Introduction In my last blog post I described how I built a nested VCF 9.1.1 lab together with the AI assistant Claude Code. Only one day after that post VCF 9.1.2 was released. A perfect opportunity to continue the journey and to find out how a complete patch of a VCF environment works with an AI assistant at my side.\nThe lab contains all components which are typical for a VCF 9.1 management domain: VCF Operations with the fleet management components, the VCF Services Platform (VSP), SDDC Manager, vCenter, NSX with a VNA cluster as service gateway, four ESX hosts with vSAN, an AVI Load Balancer and a VKS Supervisor.\nThe way of working was a little bit different compared to the lab build. For the upgrade I wanted to stay in control of every step. Therefore I started all upgrade tasks myself in the UIs of VCF Operations, SDDC Manager and AVI. Claude did everything around it:\nvalidating the required upgrade order and the dependencies before the first click checking the prerequisites, the bundles and the pre-check results monitoring every upgrade with small watcher scripts against the REST APIs analyzing every failure and proposing a fix, which was only applied after my approval post-checks after every step, like NSX transport nodes, Supervisor state, AVI virtual services and vSAN resync maintaining the problem log, which is also the base for this blog post This blog post is written as a generic guideline. It covers the upgrade order, the source and target versions of all components, the duration of each step and the problems we faced. Lab specific tasks, like resizing the nested ESX hosts in preparation of a later VCF Automation deployment, are not part of this post.\nVersions before and after the upgrade All versions were read directly from the APIs of the components, before and after the upgrade.\nComponent Source version Target version VCF 9.1.1 9.1.2 Fleet lifecycle 9.1.1.0200.25801070 9.1.2.0.25936692 VCF Operations 9.1.1.0100.25795063 9.1.2.0.25946717 Fleet software depot 9.1.1.0200.25801072 9.1.2.0.25936687 VCF Services Platform (VSP) 9.1.1.0100.25801571 9.1.2.0.25927683 Identity broker (VIDB) 9.1.1.0.25679886 9.1.2.0.25924814 Salt 9.1.1.0.25679895 9.1.2.0.25946729 Salt RaaS 9.1.1.0.25679895 9.1.2.0.25946729 Log management (OPS_LOGS) 9.1.1.0100.25795095 9.1.2.0.25946738 Telemetry acceptor 9.1.1.0.25671600 9.1.2.0.25885561 SDDC lifecycle (instance) 9.1.1.0200.25801981 9.1.2.0.25936689 AVI Load Balancer 32.1.3 (build 9105) 32.1.5 (build 9065) SDDC Manager 9.1.1.0200.25801071 9.1.2.0.25936686 NSX (Manager) 9.1.1.0100.25762940 9.1.2.0.25929667 NSX (host software) 9.1.1 9.1.2.0.25929668 NSX (VNA / edge nodes) 9.1.1 9.1.2.0.25929669 vCenter 9.1.1.0100.25784172 9.1.2.0.25946533 ESX 9.1.1.0.25714478 9.1.2.0.25946735 Supervisor v1.34.9+vmware.1-vsc9.1.1.0100-25784172 v1.35.8+vmware.5-vsc9.1.2.0-25946533 VKS Supervisor service 3.7.1 3.7.1 Velero vSphere Operator (embedded) 1.9.0 (build 25647146) 1.9.0 (build 25882468) Local Consumption Interface (embedded) 9.1.3 9.1.8 AVI is not part of the VCF bundles\rSDDC Manager 9.1.2 lists AVI 32.1.5 in its bill of materials, but the AVI bundles in SDDC Manager are install bundles (controller OVA) only. VCF Operations does not offer an AVI upgrade either. The AVI upgrade is done in the AVI Controller UI with the upgrade package controller-32.1.5-9065.pkg from the Broadcom support portal. AVI 32.1.3 is not supported with VCF 9.1.2, so this step must be completed before SDDC Manager is upgraded.\rThe upgrade order The first task for Claude was the question “Which steps must be completed for the upgrade, and in which order?”. The official source for this is the VCF upgrade planner of VMware, which received the support for VCF 9.1.2 on the day of the release. Interestingly, there was no own document for the path 9.1.x to 9.1.2. The rules were part of the phase “VCF 9.1.2 Component Patching Requirements” in the document for the upgrade from VCF 9.0 to 9.1.\nThe rules in short:\nNo “Upgrade All” before the environment is compliant. The fleet lifecycle is always upgraded first. VCF Operations is upgraded alone, without any parallel lifecycle operation. VSP before the identity broker and before Salt RaaS. A patch of the software depot blocks all other patches while it is running. AVI must be on a version supported by VCF 9.1.2 before SDDC Manager is upgraded. In the VCF instance the classic order applies: SDDC Manager, NSX, vCenter, ESX. The Supervisor versions are delivered with vCenter. Therefore the Supervisor is upgraded after vCenter, and the Kubernetes releases of existing VKS clusters must be supported by the target Supervisor version. The following drawing shows the order I used, with the duration of the pre-check and of the upgrade for each step. Steps marked with a star were executed without pre-check in the lab. In production every available pre-check should be executed. The steps are grouped into the three parts fleet management, AVI and VCF instance. The Supervisor is part of the VCF instance, but it is upgraded in the vSphere Client.\nThe journey The upgrade of the VCF components took from 24 November 17:05 UTC to 27 November 21:28 UTC, followed by the Supervisor. Most of the time was waiting for long running tasks or for me to have time for the next step. The real working time was much shorter.\nPart 1: Fleet management in VCF Operations Fleet lifecycle (VCF Operations UI). Duration of the upgrade round about 66 minutes. In the lab I skipped the pre-check for this step. In production I recommend to run it. A database backup job runs first, the pods are replaced after 45 minutes, followed by another 20 minutes of finalization. Afterwards the fleet lifecycle knows the 9.1.2 release for all fleet components and SDDC Manager lists 9.1.2 as available release. VCF Operations (PAK upload in the admin UI /admin with Operations-Upgrade-9.1.2.0.25946715.pak). In the lab I skipped the pre-upgrade assessment (APUAT PAK). In production I recommend to run it. Before the upload Claude verified the SHA256 checksum against the upgrade manifest. After the upgrade all seven services were running and the fleet inventory showed the new version without a manual resync. The management packs were updated together with the PAK. Software depot (VCF Operations UI). Pre-check 22 minutes, upgrade round about 65 minutes. No other patch can run in parallel. VCF Services Platform (VSP) (VCF Operations UI). Pre-check round about 2 hours, upgrade 6 hours and 50 minutes. All VSP nodes were replaced by new nodes with Kubernetes v1.35.6, which means also new IP addresses for the nodes. Only the VIP of the VSP stayed the same. Scripts or monitoring tools using a node IP must use the VIP. Remaining fleet components in parallel: identity broker, Salt, Salt RaaS, Log management, telemetry and SDDC lifecycle. First all six pre-checks were started together (round about 1.5 hours), then all six upgrades with “Upgrade All”. The fastest component (telemetry) took 2 hours 16 minutes, the slowest (Log management) 5 hours 13 minutes. All six succeeded without any error. Parallel patching works\rMy concern was that the SDDC lifecycle orchestrates the other components and should therefore not be upgraded in parallel. This was unfounded. All six components were upgraded in parallel without any issue, and the VSP stayed healthy during the complete time.\rPart 2: AVI Load Balancer AVI Controller and service engines (AVI UI, System Update). The first attempt failed and AVI rolled back automatically to 32.1.3, more about this in the next chapter. After the fix the second run took round about 40 minutes for the controller and 12 minutes for the service engine groups. Part 3: VCF instance in SDDC Manager SDDC Manager pre-check for the management domain. Duration 2 minutes. The results are described in the next chapter. SDDC Manager 31 minutes. The SDDC Manager API is unreachable for a few minutes during the restart of the services. NSX Manager 74 minutes. The upgrade coordinator is updated first, then the NSX Manager nodes. vCenter 98 minutes. The SDDC Manager API was unreachable twice during this time (round about 25 and 4 minutes), since SDDC Manager depends on vCenter. ESX hosts 35 minutes for four hosts with the vLCM image, round about 4 to 9 minutes per host including the evacuation. The NSX host software is part of the ESX image and is upgraded at the same time. NSX data plane 69 minutes: 15 minutes SDDC Manager pre-check, 42 minutes for the two VNA nodes one after the other, 3 minutes for the NSX finalize step. A probe against the Supervisor API VIP every 30 seconds did not detect any interruption. The NSX upgrade has three parts\rIn VCF 9.1 the NSX upgrade is not a single task. After the first NSX task only the NSX Manager is upgraded, and the upgrade coordinator shows the state PAUSED. The host software comes with the ESX image. The NSX data plane bundle with the edge (VNA) nodes and the finalize step is only offered in SDDC Manager after the ESX upgrade is completed. Until then the overall NSX version still shows 9.1.1, and the upgrade unit list of the upgrade coordinator shows old versions for the hosts. The real version of a host is visible in /api/v1/transport-nodes//status.\rPart 3 continued: Supervisor in the vSphere Client Supervisor (vSphere Client, Supervisor Management). The Supervisor upgrade is not part of SDDC Manager or VCF Operations. After the vCenter upgrade vCenter 9.1.2 offered two versions for my Supervisor: the patch v1.34.11 and the minor version v1.35.8. I selected v1.35.8 directly. Before you do the same, check that the Kubernetes releases of all VKS clusters are supported by the target version. Before the upgrade starts, vCenter checks the interoperability, the network compatibility, the etcd health, the control plane VMs, the datastore requirements and the compatibility of the Supervisor services. The upgrade itself is a rolling upgrade: for every control plane node a new control plane VM is deployed with the new image, joins the cluster and replaces the old VM. Where to find the Supervisor upgrade\rIt took me a moment to find the Supervisor upgrade in the vSphere Client. It is not offered in SDDC Manager or VCF Operations, but only in the vSphere Client under Supervisor Management.\rAfter the last task SDDC Manager listed no further upgrades for the domain, and vCenter listed no further Supervisor version. The post-checks after every step were always the same:\nNSX management and control cluster STABLE, all transport nodes in state success Supervisor RUNNING and Kubernetes READY all AVI virtual services OPER_UP DFW policies and NAT rules still present vSAN resync finished, all VSP nodes Ready Challenges and problems we solved The following table shows the problems and findings during the upgrade, which are relevant for every VCF environment.\nArea Problem Cause and solution Planning The upgrade planner link for “VCF 9.1.x to VCF 9.1.2” returns HTTP 404 There is no own document for this path. The rules are part of the 9.0 to 9.1 document in the phase “VCF 9.1.2 Component Patching Requirements”. AVI AVI upgrade is not offered by VCF Operations, and the AVI bundle in SDDC Manager is 4 GB The SDDC Manager bundles for AVI are install bundles with the controller OVA. Downloading it does not help. The upgrade package must be downloaded from the Broadcom support portal and installed in the AVI UI. AVI Upgrade to 32.1.5 failed after the reboot into the new version and rolled back automatically. Task MigrateConfig: “Custom VrfContext is not supported in Overlay mode” A pool was created via API in the NSX VPC cloud with a Tier-1 (VPC) reference, but without a vrf_ref. It got the VRF global. Version 32.1.3 accepts this, 32.1.5 rejects it during the configuration import. The pool was not used and was deleted, the second run succeeded. The AVI pre-check had already shown this error, so read the pre-check results carefully. Lesson learned: in an NSX VPC cloud always set vrf_ref to the VPC VRF when objects are created via API. AVI and DFW After the upgrade of the service engines all virtual services in a custom NSX project went down: health monitors “Connection timed out” The DFW group for the service engine data IPs was based on tags of the segment ports. NSX IP discovery realizes only one IP per port. After the reboot of the service engines the VIP took this slot and the service engine IP was no longer part of the group. The health checks hit the default DROP rule. Solved by adding the IP range of the service engine data subnet to the group. VSP The VSP pre-check took 2 hours Round about 100 minutes were spent in “Running Backup Prechecks” without any visible activity. Plan enough time for the VSP pre-check and the upgrade. VSP During the VSP upgrade two Log management workflows failed (check-http-status, exit code 218) The workflows were re-run automatically and succeeded. No action needed, but it is important to know it before opening a support case. SDDC Manager Pre-check error “NSX pre-upgrade bundle missing” The NSX bundle was still downloading. Wait until all bundles are downloaded before the pre-check is started. SDDC Manager Pre-check warning: AVI 32.1.5 compatibility cannot be verified AVI was upgraded outside of SDDC Manager. Validate the version with the interoperability matrix and accept the warning. SDDC Manager Pre-check warning: “Guest Introspection agent VMs” on one host There are no Guest Introspection VMs. The warning was caused by the Supervisor control plane VM, which is an EAM agent VM. Accepted. Supervisor Supervisor upgrade not visible in SDDC Manager or VCF Operations The Supervisor is upgraded in the vSphere Client under Supervisor Management, after vCenter. NSX NSX data plane bundle not available after the NSX Manager upgrade Expected behavior, see the admonition above. It is offered after the ESX upgrade. ESX Host evacuation during the vLCM remediation Every host must be evacuated with vMotion. Check before the upgrade that the free memory of the remaining hosts is enough for the VMs of the largest host. In a small cluster with HA admission control this is tighter than expected. Read the pre-check results\rTwo of the problems above were already visible before the upgrade: the AVI VRF error in the AVI pre-check report and the missing NSX bundle in the SDDC Manager pre-check. A pre-check is only helpful if somebody reads every error and warning and decides about it. In my case Claude read the JSON results of the pre-checks, explained every warning and I decided which one to accept.\rUpgrading together with AI Compared to the lab build, the role of Claude was much more that of a second engineer who watches the screens, while I clicked the buttons.\nWhat worked very well:\nValidation of the upgrade order. Claude read the upgrade planner, found the rules in an unexpected document and compared them with the bill of materials of SDDC Manager. This also showed that the AVI version of the lab was not supported with 9.1.2, before I started anything. Monitoring. For every type of upgrade Claude wrote a small watcher script against the API of SDDC Manager, the fleet lifecycle or AVI. The scripts tolerate the API outages during the upgrade of SDDC Manager and vCenter and write only status changes into a log file. I asked for the status whenever I had time and got a short summary instead of scrolling through task lists. Analysis of failures. The failed AVI upgrade was analyzed within minutes, based on the task journal of the AVI upgrade on the controller. The root cause was found in the configuration of a single pool. Post-checks and documentation. After every step the same set of checks was executed, and the problem log was updated with the result, the duration and the findings. This blog post is based on that problem log. But there were also a few points where a correction or a decision from my side was needed:\nThe AVI upgrade failure was caused by Claude itself. The pool without vrf_ref was created by Claude via API during the lab build. Version 32.1.3 accepted it, so the problem stayed hidden until the upgrade. An AI assistant creates objects as fast as it is allowed to, and every object created via API should be checked as carefully as an object created by hand. Wrong assumptions. Claude first expected AVI 32.1.4 for VCF 9.1.1 based on the planner and downloaded an AVI install bundle, which is not needed for an upgrade. Further Claude recommended not to upgrade the SDDC lifecycle in parallel to the other fleet components. Both points were corrected by testing and checking the facts. Decisions stay with the engineer. Which pre-check warnings to accept, which object to delete and when to start the next step were always my decisions. Claude proposed, I decided. Summary The patch from VCF 9.1.1 to 9.1.2 was successful for all components, including the Supervisor. The two real problems, the failed AVI upgrade and the DFW group of the AVI service engines, were not caused by VCF itself, but by the configuration of the environment. Both were found quickly and solved without opening a support case.\nAs a generic guideline the following order worked well for me:\nValidate the order with the VCF upgrade planner and check the supported AVI version. Download all bundles and configure the backups before the first step. Fleet lifecycle, then VCF Operations alone, then the software depot. VSP, then all remaining fleet components in parallel. AVI Controller and service engines, if the current version is not supported. SDDC Manager pre-check, then SDDC Manager, NSX Manager, vCenter, ESX and the NSX data plane. Supervisor in the vSphere Client after vCenter, together with the embedded Supervisor services. Post-checks after every step. Plan enough time. Without the waiting times between the steps, the pure task durations add up to round about 25 hours for the VCF components, with the VSP upgrade and the parallel fleet component upgrades as the longest tasks.\nWorking with Claude during an upgrade felt like having a colleague, who never gets tired of watching task lists and reading log files. My role was to decide and to start the next step. For a production environment I would use exactly the same model: the AI validates, monitors and analyzes, the engineer decides and executes.\n",
+    "wordCount" : "2981",
+    "inLanguage": "en",
+    "datePublished": "2026-11-28T10:00:00+01:00",
+    "dateModified": "2026-11-28T10:00:00+01:00",
+    "author":{
+        "@type": "Person",
+        "name": "Steven Schramm",
+        "url": "https://sdn-techtalk.com/about/"
+        },
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://sdn-techtalk.com/posts/vcf912-upgrade-with-claude/"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "SDN-Techtalk | Steven Schramm",
+      "description": "",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://sdn-techtalk.com/favicon.ico"
+      }
+    }
+}
+</script><title>VCF 9.1.2 - Patching a VCF 9.1.1 environment together with Claude</title>
+<link rel="stylesheet dns-prefetch preconnect preload prefetch" as="style" href="https://sdn-techtalk.com/css/style.min.8b863a6add4baedb36010f4233f6bd7badbf22947bbada8623ee59ddb27c54b1.css" integrity="sha256-i4Y6at1Lrts2AQ9CM/a9e62/IpR7utqGI+5Z3bJ8VLE=" crossorigin="anonymous">
+	
+<link rel="stylesheet" href="https://cdn.kiprotect.com/klaro/latest/klaro.css" />
+
+
+<script defer src="https://cdn.kiprotect.com/klaro/latest/klaro.js"></script>
+
+
+<script>
+var klaroConfig = {
+    version: 1,
+    elementID: 'klaro',
+    storageMethod: 'cookie',
+    cookieName: 'klaro-consent',
+    cookieExpiresAfterDays: 365,
+    mustConsent: true,
+    noticeAsModal: true,
+    acceptAll: true,
+
+    services: [
+        {
+            name: 'google-analytics',
+            title: 'Google Analytics',
+            purposes: ['analytics'],
+            default: false,
+
+            callback: function(consent) {
+                if (consent) {
+                    loadGA();
+                }
+            }
+        }
+    ]
+};
+
+function loadGA() {
+    if (window.gaLoaded) return;
+    window.gaLoaded = true;
+
+    var s = document.createElement('script');
+    s.src = "https://www.googletagmanager.com/gtag/js?id=G-FY3KXDLF98";
+    s.async = true;
+    document.head.appendChild(s);
+
+    s.onload = function() {
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-FY3KXDLF98');
+    };
+}
+</script>
+</head>
+<body id="page">
+	<header id="site-header">
+		<div class="hdr-wrapper section-inner">
+			<div class="hdr-left">
+				<div class="site-branding">
+					<a href="https://sdn-techtalk.com/">SDN-Techtalk | Steven Schramm</a>
+				</div>
+				<nav class="site-nav hide-in-mobile"><a href="https://sdn-techtalk.com/posts/">Posts</a><a href="https://sdn-techtalk.com/about/">About Me</a></nav>
+			</div>
+			<div class="hdr-right hdr-icons">
+				<span class="hdr-links hide-in-mobile"><a href="https://www.linkedin.com/in/steven-schramm-87083113a" target="_blank" rel="noopener me" title="Linkedin"><svg xmlns="http://www.w3.org/2000/svg" class="feather" width="24" height="24" viewBox="0 0 24 24" fill="none"
+   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+   <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path>
+   <rect x="2" y="9" width="4" height="12"></rect>
+   <circle cx="4" cy="4" r="2"></circle>
+</svg></a></span><button id="share-btn" class="hdr-btn" title=""><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-share-2">
+      <circle cx="18" cy="5" r="3"></circle>
+      <circle cx="6" cy="12" r="3"></circle>
+      <circle cx="18" cy="19" r="3"></circle>
+      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+   </svg></button>
+ 
+<div id="share-links" class="animated fast">
+    
+    
+    
+    
+    <ul>
+        <li>
+            <a href="https://twitter.com/intent/tweet?hashtags=hermit2&amp;url=https%3a%2f%2fsdn-techtalk.com%2fposts%2fvcf912-upgrade-with-claude%2f&amp;text=VCF%209.1.2%20-%20Patching%20a%20VCF%209.1.1%20environment%20together%20with%20Claude" target="_blank" rel="noopener" aria-label="Share on X"><svg xmlns="http://www.w3.org/2000/svg" class="feather" width="24" height="24" viewBox="0 0 24 24" fill="none"
+   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+   <path class="st0" d="m21.3 21.1 -11.4 -18.2h-7.2l11.4 18.2zm-18.6 0 7.2 -6.6m4.2 -5 7.2 -6.6" />
+</svg></a>
+        </li>
+        <li>
+            <a href="https://facebook.com/sharer/sharer.php?u=https%3a%2f%2fsdn-techtalk.com%2fposts%2fvcf912-upgrade-with-claude%2f" target="_blank" rel="noopener" aria-label="Share on Facebook"><svg xmlns="http://www.w3.org/2000/svg" class="feather" width="24" height="24" viewBox="0 0 24 24" fill="none"
+   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+   <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path>
+</svg></a>
+        </li>
+        <li>
+            <a href="mailto:?subject=VCF%209.1.2%20-%20Patching%20a%20VCF%209.1.1%20environment%20together%20with%20Claude&amp;body=https%3a%2f%2fsdn-techtalk.com%2fposts%2fvcf912-upgrade-with-claude%2f" target="_self" rel="noopener" aria-label="Share on Email"><svg xmlns="http://www.w3.org/2000/svg" class="feather" width="24" height="24" viewBox="0 0 24 24" fill="none"
+   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+   <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+   <polyline points="22,6 12,13 2,6"></polyline>
+</svg></a>
+        </li>
+        <li>
+            <a href="https://www.linkedin.com/shareArticle?mini=true&amp;url=https%3a%2f%2fsdn-techtalk.com%2fposts%2fvcf912-upgrade-with-claude%2f&amp;source=https%3a%2f%2fsdn-techtalk.com%2f&amp;title=VCF%209.1.2%20-%20Patching%20a%20VCF%209.1.1%20environment%20together%20with%20Claude&amp;summary=VCF%209.1.2%20-%20Patching%20a%20VCF%209.1.1%20environment%20together%20with%20Claude%2c%20by%20Steven%20Schramm%0a%0a%3cnil%3e%0a" target="_blank" rel="noopener" aria-label="Share on LinkedIn"><svg xmlns="http://www.w3.org/2000/svg" class="feather" width="24" height="24" viewBox="0 0 24 24" fill="none"
+   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+   <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path>
+   <rect x="2" y="9" width="4" height="12"></rect>
+   <circle cx="4" cy="4" r="2"></circle>
+</svg></a>
+        </li>
+        <li>
+            <a href="#" onclick="linkShare(&#34;VCF 9.1.2 - Patching a VCF 9.1.1 environment together with Claude&#34;,&#34;https://sdn-techtalk.com/posts/vcf912-upgrade-with-claude/&#34;,&#34;VCF 9.1.2 - Patching a VCF 9.1.1 environment together with Claude, by Steven Schramm\n\n\u003cnil\u003e\n&#34;); return false;" target="_self" rel="noopener" aria-label="Copy Link"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-copy">
+      <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+   </svg></a>
+        </li>
+    </ul>
+</div><button id="menu-btn" class="hdr-btn" title=""><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+   </svg></button>
+			</div>
+		</div>
+	</header>
+	<div id="mobile-menu" class="animated fast">
+		<ul>
+			<li><a href="https://sdn-techtalk.com/posts/">Posts</a></li>
+			<li><a href="https://sdn-techtalk.com/about/">About Me</a></li>
+		</ul>
+	</div>
+
+
+	<main class="site-main section-inner animated fadeIn faster"><article class="thin">
+			<header class="post-header">
+				<div class="post-meta"><span>Nov 28, 2026</span></div>
+				<h1>VCF 9.1.2 - Patching a VCF 9.1.1 environment together with Claude</h1>
+			</header>
+			<div class="post-info"><p><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+   stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-feather">
+   <path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"></path>
+   <line x1="16" y1="8" x2="2" y2="22"></line>
+   <line x1="17.5" y1="15" x2="9" y2="15"></line>
+</svg><a href="/about/" target="_blank">Steven Schramm</a></p>
+<p><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-tag meta-icon">
+      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+      <line x1="7" y1="7" x2="7" y2="7"></line>
+   </svg><span class="tag"><a href="https://sdn-techtalk.com/tags/vcf">VCF</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/vcf-9.1.2">VCF 9.1.2</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/upgrade">upgrade</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/lifecycle">lifecycle</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/vmware">vmware</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/nsx">nsx</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/nsx-9">NSX 9</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/vks">VKS</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/avi">AVI</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/ai">AI</a></span><span class="tag"><a href="https://sdn-techtalk.com/tags/claude">Claude</a></span></p>
+<p><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-file-text">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+      <polyline points="14 2 14 8 20 8"></polyline>
+      <line x1="16" y1="13" x2="8" y2="13"></line>
+      <line x1="16" y1="17" x2="8" y2="17"></line>
+      <polyline points="10 9 9 9 8 9"></polyline>
+   </svg>2981 Words
+     Words // ReadTime
+    
+    
+    
+    13 Minutes, 33 Seconds</p>
+<p><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-calendar">
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+      <line x1="16" y1="2" x2="16" y2="6"></line>
+      <line x1="8" y1="2" x2="8" y2="6"></line>
+      <line x1="3" y1="10" x2="21" y2="10"></line>
+   </svg>2026-11-28 10:00 &#43;0100</p></div>
+			<hr class="post-end">
+			<div class="content">
+				<h2 id="introduction">Introduction<a href="#introduction" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h2>
+<p>In my last blog post I described how I built a nested VCF 9.1.1 lab together with the AI assistant <a href="https://claude.com/claude-code">Claude Code</a>. Only one day after that post VCF 9.1.2 was released. A perfect opportunity to continue the journey and to find out how a complete patch of a VCF environment works with an AI assistant at my side.</p>
+<p>The lab contains all components which are typical for a VCF 9.1 management domain: VCF Operations with the fleet management components, the VCF Services Platform (VSP), SDDC Manager, vCenter, NSX with a VNA cluster as service gateway, four ESX hosts with vSAN, an AVI Load Balancer and a VKS Supervisor.</p>
+<p>The way of working was a little bit different compared to the lab build. For the upgrade I wanted to stay in control of every step. Therefore I started all upgrade tasks myself in the UIs of VCF Operations, SDDC Manager and AVI. Claude did everything around it:</p>
+<ul>
+<li>validating the required upgrade order and the dependencies before the first click</li>
+<li>checking the prerequisites, the bundles and the pre-check results</li>
+<li>monitoring every upgrade with small watcher scripts against the REST APIs</li>
+<li>analyzing every failure and proposing a fix, which was only applied after my approval</li>
+<li>post-checks after every step, like NSX transport nodes, Supervisor state, AVI virtual services and vSAN resync</li>
+<li>maintaining the problem log, which is also the base for this blog post</li>
+</ul>
+<p>This blog post is written as a generic guideline. It covers the upgrade order, the source and target versions of all components, the duration of each step and the problems we faced. Lab specific tasks, like resizing the nested ESX hosts in preparation of a later VCF Automation deployment, are not part of this post.</p>
+<h2 id="versions-before-and-after-the-upgrade">Versions before and after the upgrade<a href="#versions-before-and-after-the-upgrade" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h2>
+<p>All versions were read directly from the APIs of the components, before and after the upgrade.</p>
+<table>
+  <thead>
+      <tr>
+          <th>Component</th>
+          <th>Source version</th>
+          <th>Target version</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>VCF</td>
+          <td>9.1.1</td>
+          <td>9.1.2</td>
+      </tr>
+      <tr>
+          <td>Fleet lifecycle</td>
+          <td>9.1.1.0200.25801070</td>
+          <td>9.1.2.0.25936692</td>
+      </tr>
+      <tr>
+          <td>VCF Operations</td>
+          <td>9.1.1.0100.25795063</td>
+          <td>9.1.2.0.25946717</td>
+      </tr>
+      <tr>
+          <td>Fleet software depot</td>
+          <td>9.1.1.0200.25801072</td>
+          <td>9.1.2.0.25936687</td>
+      </tr>
+      <tr>
+          <td>VCF Services Platform (VSP)</td>
+          <td>9.1.1.0100.25801571</td>
+          <td>9.1.2.0.25927683</td>
+      </tr>
+      <tr>
+          <td>Identity broker (VIDB)</td>
+          <td>9.1.1.0.25679886</td>
+          <td>9.1.2.0.25924814</td>
+      </tr>
+      <tr>
+          <td>Salt</td>
+          <td>9.1.1.0.25679895</td>
+          <td>9.1.2.0.25946729</td>
+      </tr>
+      <tr>
+          <td>Salt RaaS</td>
+          <td>9.1.1.0.25679895</td>
+          <td>9.1.2.0.25946729</td>
+      </tr>
+      <tr>
+          <td>Log management (OPS_LOGS)</td>
+          <td>9.1.1.0100.25795095</td>
+          <td>9.1.2.0.25946738</td>
+      </tr>
+      <tr>
+          <td>Telemetry acceptor</td>
+          <td>9.1.1.0.25671600</td>
+          <td>9.1.2.0.25885561</td>
+      </tr>
+      <tr>
+          <td>SDDC lifecycle (instance)</td>
+          <td>9.1.1.0200.25801981</td>
+          <td>9.1.2.0.25936689</td>
+      </tr>
+      <tr>
+          <td>AVI Load Balancer</td>
+          <td>32.1.3 (build 9105)</td>
+          <td>32.1.5 (build 9065)</td>
+      </tr>
+      <tr>
+          <td>SDDC Manager</td>
+          <td>9.1.1.0200.25801071</td>
+          <td>9.1.2.0.25936686</td>
+      </tr>
+      <tr>
+          <td>NSX (Manager)</td>
+          <td>9.1.1.0100.25762940</td>
+          <td>9.1.2.0.25929667</td>
+      </tr>
+      <tr>
+          <td>NSX (host software)</td>
+          <td>9.1.1</td>
+          <td>9.1.2.0.25929668</td>
+      </tr>
+      <tr>
+          <td>NSX (VNA / edge nodes)</td>
+          <td>9.1.1</td>
+          <td>9.1.2.0.25929669</td>
+      </tr>
+      <tr>
+          <td>vCenter</td>
+          <td>9.1.1.0100.25784172</td>
+          <td>9.1.2.0.25946533</td>
+      </tr>
+      <tr>
+          <td>ESX</td>
+          <td>9.1.1.0.25714478</td>
+          <td>9.1.2.0.25946735</td>
+      </tr>
+      <tr>
+          <td>Supervisor</td>
+          <td>v1.34.9+vmware.1-vsc9.1.1.0100-25784172</td>
+          <td>v1.35.8+vmware.5-vsc9.1.2.0-25946533</td>
+      </tr>
+      <tr>
+          <td>VKS Supervisor service</td>
+          <td>3.7.1</td>
+          <td>3.7.1</td>
+      </tr>
+      <tr>
+          <td>Velero vSphere Operator (embedded)</td>
+          <td>1.9.0 (build 25647146)</td>
+          <td>1.9.0 (build 25882468)</td>
+      </tr>
+      <tr>
+          <td>Local Consumption Interface (embedded)</td>
+          <td>9.1.3</td>
+          <td>9.1.8</td>
+      </tr>
+  </tbody>
+</table>
+
+    <aside class="admonition info">
+        <div class="admonition-title">
+            <div class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-info">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="16" x2="12" y2="12"></line>
+      <line x1="12" y1="8" x2="12.01" y2="8"></line>
+   </svg></div><b>AVI is not part of the VCF bundles</b>
+        </div>
+        <div class="admonition-content">SDDC Manager 9.1.2 lists AVI <code>32.1.5</code> in its bill of materials, but the AVI bundles in SDDC Manager are install bundles (controller OVA) only. VCF Operations does not offer an AVI upgrade either. The AVI upgrade is done in the AVI Controller UI with the upgrade package <code>controller-32.1.5-9065.pkg</code> from the Broadcom support portal. AVI <code>32.1.3</code> is not supported with VCF 9.1.2, so this step must be completed before SDDC Manager is upgraded.</div>
+    </aside>
+<h2 id="the-upgrade-order">The upgrade order<a href="#the-upgrade-order" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h2>
+<p>The first task for Claude was the question &ldquo;Which steps must be completed for the upgrade, and in which order?&rdquo;. The official source for this is the <a href="https://github.com/vmware/vcf-upgrade-planner">VCF upgrade planner</a> of VMware, which received the support for VCF 9.1.2 on the day of the release. Interestingly, there was no own document for the path 9.1.x to 9.1.2. The rules were part of the phase &ldquo;VCF 9.1.2 Component Patching Requirements&rdquo; in the document for the upgrade from VCF 9.0 to 9.1.</p>
+<p>The rules in short:</p>
+<ul>
+<li>No &ldquo;Upgrade All&rdquo; before the environment is compliant.</li>
+<li>The fleet lifecycle is always upgraded first.</li>
+<li>VCF Operations is upgraded alone, without any parallel lifecycle operation.</li>
+<li>VSP before the identity broker and before Salt RaaS.</li>
+<li>A patch of the software depot blocks all other patches while it is running.</li>
+<li>AVI must be on a version supported by VCF 9.1.2 before SDDC Manager is upgraded.</li>
+<li>In the VCF instance the classic order applies: SDDC Manager, NSX, vCenter, ESX.</li>
+<li>The Supervisor versions are delivered with vCenter. Therefore the Supervisor is upgraded after vCenter, and the Kubernetes releases of existing VKS clusters must be supported by the target Supervisor version.</li>
+</ul>
+<p>The following drawing shows the order I used, with the duration of the pre-check and of the upgrade for each step. Steps marked with a star were executed without pre-check in the lab. In production every available pre-check should be executed. The steps are grouped into the three parts fleet management, AVI and VCF instance. The Supervisor is part of the VCF instance, but it is upgraded in the vSphere Client.</p>
+<p><a href="upgrade-order.png"><img src="upgrade-order.png" alt="upgrade-order"></a></p>
+<h2 id="the-journey">The journey<a href="#the-journey" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h2>
+<p>The upgrade of the VCF components took from 24 November 17:05 UTC to 27 November 21:28 UTC, followed by the Supervisor. Most of the time was waiting for long running tasks or for me to have time for the next step. The real working time was much shorter.</p>
+<h3 id="part-1-fleet-management-in-vcf-operations">Part 1: Fleet management in VCF Operations<a href="#part-1-fleet-management-in-vcf-operations" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h3>
+<ol>
+<li><strong>Fleet lifecycle</strong> (VCF Operations UI). Duration of the upgrade round about 66 minutes. In the lab I skipped the pre-check for this step. In production I recommend to run it. A database backup job runs first, the pods are replaced after 45 minutes, followed by another 20 minutes of finalization. Afterwards the fleet lifecycle knows the 9.1.2 release for all fleet components and SDDC Manager lists 9.1.2 as available release.</li>
+<li><strong>VCF Operations</strong> (PAK upload in the admin UI <code>/admin</code> with <code>Operations-Upgrade-9.1.2.0.25946715.pak</code>). In the lab I skipped the pre-upgrade assessment (APUAT PAK). In production I recommend to run it. Before the upload Claude verified the SHA256 checksum against the upgrade manifest. After the upgrade all seven services were running and the fleet inventory showed the new version without a manual resync. The management packs were updated together with the PAK.</li>
+<li><strong>Software depot</strong> (VCF Operations UI). Pre-check 22 minutes, upgrade round about 65 minutes. No other patch can run in parallel.</li>
+<li><strong>VCF Services Platform (VSP)</strong> (VCF Operations UI). Pre-check round about 2 hours, upgrade 6 hours and 50 minutes. All VSP nodes were replaced by new nodes with Kubernetes <code>v1.35.6</code>, which means also new IP addresses for the nodes. Only the VIP of the VSP stayed the same. Scripts or monitoring tools using a node IP must use the VIP.</li>
+<li><strong>Remaining fleet components in parallel</strong>: identity broker, Salt, Salt RaaS, Log management, telemetry and SDDC lifecycle. First all six pre-checks were started together (round about 1.5 hours), then all six upgrades with &ldquo;Upgrade All&rdquo;. The fastest component (telemetry) took 2 hours 16 minutes, the slowest (Log management) 5 hours 13 minutes. All six succeeded without any error.</li>
+</ol>
+
+    <aside class="admonition info">
+        <div class="admonition-title">
+            <div class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-info">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="16" x2="12" y2="12"></line>
+      <line x1="12" y1="8" x2="12.01" y2="8"></line>
+   </svg></div><b>Parallel patching works</b>
+        </div>
+        <div class="admonition-content">My concern was that the SDDC lifecycle orchestrates the other components and should therefore not be upgraded in parallel. This was unfounded. All six components were upgraded in parallel without any issue, and the VSP stayed healthy during the complete time.</div>
+    </aside>
+<h3 id="part-2-avi-load-balancer">Part 2: AVI Load Balancer<a href="#part-2-avi-load-balancer" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h3>
+<ol start="6">
+<li><strong>AVI Controller and service engines</strong> (AVI UI, System Update). The first attempt failed and AVI rolled back automatically to <code>32.1.3</code>, more about this in the next chapter. After the fix the second run took round about 40 minutes for the controller and 12 minutes for the service engine groups.</li>
+</ol>
+<h3 id="part-3-vcf-instance-in-sddc-manager">Part 3: VCF instance in SDDC Manager<a href="#part-3-vcf-instance-in-sddc-manager" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h3>
+<ol start="7">
+<li><strong>SDDC Manager pre-check</strong> for the management domain. Duration 2 minutes. The results are described in the next chapter.</li>
+<li><strong>SDDC Manager</strong> 31 minutes. The SDDC Manager API is unreachable for a few minutes during the restart of the services.</li>
+<li><strong>NSX Manager</strong> 74 minutes. The upgrade coordinator is updated first, then the NSX Manager nodes.</li>
+<li><strong>vCenter</strong> 98 minutes. The SDDC Manager API was unreachable twice during this time (round about 25 and 4 minutes), since SDDC Manager depends on vCenter.</li>
+<li><strong>ESX hosts</strong> 35 minutes for four hosts with the vLCM image, round about 4 to 9 minutes per host including the evacuation. The NSX host software is part of the ESX image and is upgraded at the same time.</li>
+<li><strong>NSX data plane</strong> 69 minutes: 15 minutes SDDC Manager pre-check, 42 minutes for the two VNA nodes one after the other, 3 minutes for the NSX finalize step. A probe against the Supervisor API VIP every 30 seconds did not detect any interruption.</li>
+</ol>
+
+    <aside class="admonition warning">
+        <div class="admonition-title">
+            <div class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-alert-circle">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="8" x2="12" y2="12"></line>
+      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+   </svg></div><b>The NSX upgrade has three parts</b>
+        </div>
+        <div class="admonition-content">In VCF 9.1 the NSX upgrade is not a single task. After the first NSX task only the NSX Manager is upgraded, and the upgrade coordinator shows the state <code>PAUSED</code>. The host software comes with the ESX image. The NSX data plane bundle with the edge (VNA) nodes and the finalize step is only offered in SDDC Manager after the ESX upgrade is completed. Until then the overall NSX version still shows 9.1.1, and the upgrade unit list of the upgrade coordinator shows old versions for the hosts. The real version of a host is visible in <code>/api/v1/transport-nodes/&lt;id&gt;/status</code>.</div>
+    </aside>
+<h3 id="part-3-continued-supervisor-in-the-vsphere-client">Part 3 continued: Supervisor in the vSphere Client<a href="#part-3-continued-supervisor-in-the-vsphere-client" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h3>
+<ol start="13">
+<li><strong>Supervisor</strong> (vSphere Client, Supervisor Management). The Supervisor upgrade is not part of SDDC Manager or VCF Operations. After the vCenter upgrade vCenter 9.1.2 offered two versions for my Supervisor: the patch <code>v1.34.11</code> and the minor version <code>v1.35.8</code>. I selected <code>v1.35.8</code> directly. Before you do the same, check that the Kubernetes releases of all VKS clusters are supported by the target version. Before the upgrade starts, vCenter checks the interoperability, the network compatibility, the etcd health, the control plane VMs, the datastore requirements and the compatibility of the Supervisor services. The upgrade itself is a rolling upgrade: for every control plane node a new control plane VM is deployed with the new image, joins the cluster and replaces the old VM.</li>
+</ol>
+
+    <aside class="admonition info">
+        <div class="admonition-title">
+            <div class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-info">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="16" x2="12" y2="12"></line>
+      <line x1="12" y1="8" x2="12.01" y2="8"></line>
+   </svg></div><b>Where to find the Supervisor upgrade</b>
+        </div>
+        <div class="admonition-content">It took me a moment to find the Supervisor upgrade in the vSphere Client. It is not offered in SDDC Manager or VCF Operations, but only in the vSphere Client under Supervisor Management.</div>
+    </aside>
+<p>After the last task SDDC Manager listed no further upgrades for the domain, and vCenter listed no further Supervisor version. The post-checks after every step were always the same:</p>
+<ul>
+<li>NSX management and control cluster <code>STABLE</code>, all transport nodes in state <code>success</code></li>
+<li>Supervisor <code>RUNNING</code> and Kubernetes <code>READY</code></li>
+<li>all AVI virtual services <code>OPER_UP</code></li>
+<li>DFW policies and NAT rules still present</li>
+<li>vSAN resync finished, all VSP nodes <code>Ready</code></li>
+</ul>
+<h2 id="challenges-and-problems-we-solved">Challenges and problems we solved<a href="#challenges-and-problems-we-solved" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h2>
+<p>The following table shows the problems and findings during the upgrade, which are relevant for every VCF environment.</p>
+<table>
+  <thead>
+      <tr>
+          <th>Area</th>
+          <th>Problem</th>
+          <th>Cause and solution</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>Planning</td>
+          <td>The upgrade planner link for &ldquo;VCF 9.1.x to VCF 9.1.2&rdquo; returns HTTP 404</td>
+          <td>There is no own document for this path. The rules are part of the 9.0 to 9.1 document in the phase &ldquo;VCF 9.1.2 Component Patching Requirements&rdquo;.</td>
+      </tr>
+      <tr>
+          <td>AVI</td>
+          <td>AVI upgrade is not offered by VCF Operations, and the AVI bundle in SDDC Manager is 4 GB</td>
+          <td>The SDDC Manager bundles for AVI are install bundles with the controller OVA. Downloading it does not help. The upgrade package must be downloaded from the Broadcom support portal and installed in the AVI UI.</td>
+      </tr>
+      <tr>
+          <td>AVI</td>
+          <td>Upgrade to <code>32.1.5</code> failed after the reboot into the new version and rolled back automatically. Task <code>MigrateConfig</code>: &ldquo;Custom VrfContext is not supported in Overlay mode&rdquo;</td>
+          <td>A pool was created via API in the NSX VPC cloud with a Tier-1 (VPC) reference, but without a <code>vrf_ref</code>. It got the VRF <code>global</code>. Version 32.1.3 accepts this, 32.1.5 rejects it during the configuration import. The pool was not used and was deleted, the second run succeeded. The AVI pre-check had already shown this error, so read the pre-check results carefully. Lesson learned: in an NSX VPC cloud always set <code>vrf_ref</code> to the VPC VRF when objects are created via API.</td>
+      </tr>
+      <tr>
+          <td>AVI and DFW</td>
+          <td>After the upgrade of the service engines all virtual services in a custom NSX project went down: health monitors &ldquo;Connection timed out&rdquo;</td>
+          <td>The DFW group for the service engine data IPs was based on tags of the segment ports. NSX IP discovery realizes only one IP per port. After the reboot of the service engines the VIP took this slot and the service engine IP was no longer part of the group. The health checks hit the default DROP rule. Solved by adding the IP range of the service engine data subnet to the group.</td>
+      </tr>
+      <tr>
+          <td>VSP</td>
+          <td>The VSP pre-check took 2 hours</td>
+          <td>Round about 100 minutes were spent in &ldquo;Running Backup Prechecks&rdquo; without any visible activity. Plan enough time for the VSP pre-check and the upgrade.</td>
+      </tr>
+      <tr>
+          <td>VSP</td>
+          <td>During the VSP upgrade two Log management workflows failed (<code>check-http-status</code>, exit code 218)</td>
+          <td>The workflows were re-run automatically and succeeded. No action needed, but it is important to know it before opening a support case.</td>
+      </tr>
+      <tr>
+          <td>SDDC Manager</td>
+          <td>Pre-check error &ldquo;NSX pre-upgrade bundle missing&rdquo;</td>
+          <td>The NSX bundle was still downloading. Wait until all bundles are downloaded before the pre-check is started.</td>
+      </tr>
+      <tr>
+          <td>SDDC Manager</td>
+          <td>Pre-check warning: AVI <code>32.1.5</code> compatibility cannot be verified</td>
+          <td>AVI was upgraded outside of SDDC Manager. Validate the version with the interoperability matrix and accept the warning.</td>
+      </tr>
+      <tr>
+          <td>SDDC Manager</td>
+          <td>Pre-check warning: &ldquo;Guest Introspection agent VMs&rdquo; on one host</td>
+          <td>There are no Guest Introspection VMs. The warning was caused by the Supervisor control plane VM, which is an EAM agent VM. Accepted.</td>
+      </tr>
+      <tr>
+          <td>Supervisor</td>
+          <td>Supervisor upgrade not visible in SDDC Manager or VCF Operations</td>
+          <td>The Supervisor is upgraded in the vSphere Client under Supervisor Management, after vCenter.</td>
+      </tr>
+      <tr>
+          <td>NSX</td>
+          <td>NSX data plane bundle not available after the NSX Manager upgrade</td>
+          <td>Expected behavior, see the admonition above. It is offered after the ESX upgrade.</td>
+      </tr>
+      <tr>
+          <td>ESX</td>
+          <td>Host evacuation during the vLCM remediation</td>
+          <td>Every host must be evacuated with vMotion. Check before the upgrade that the free memory of the remaining hosts is enough for the VMs of the largest host. In a small cluster with HA admission control this is tighter than expected.</td>
+      </tr>
+  </tbody>
+</table>
+
+    <aside class="admonition warning">
+        <div class="admonition-title">
+            <div class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-alert-circle">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="8" x2="12" y2="12"></line>
+      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+   </svg></div><b>Read the pre-check results</b>
+        </div>
+        <div class="admonition-content">Two of the problems above were already visible before the upgrade: the AVI VRF error in the AVI pre-check report and the missing NSX bundle in the SDDC Manager pre-check. A pre-check is only helpful if somebody reads every error and warning and decides about it. In my case Claude read the JSON results of the pre-checks, explained every warning and I decided which one to accept.</div>
+    </aside>
+<h2 id="upgrading-together-with-ai">Upgrading together with AI<a href="#upgrading-together-with-ai" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h2>
+<p>Compared to the lab build, the role of Claude was much more that of a second engineer who watches the screens, while I clicked the buttons.</p>
+<p>What worked very well:</p>
+<ul>
+<li><strong>Validation of the upgrade order.</strong> Claude read the upgrade planner, found the rules in an unexpected document and compared them with the bill of materials of SDDC Manager. This also showed that the AVI version of the lab was not supported with 9.1.2, before I started anything.</li>
+<li><strong>Monitoring.</strong> For every type of upgrade Claude wrote a small watcher script against the API of SDDC Manager, the fleet lifecycle or AVI. The scripts tolerate the API outages during the upgrade of SDDC Manager and vCenter and write only status changes into a log file. I asked for the status whenever I had time and got a short summary instead of scrolling through task lists.</li>
+<li><strong>Analysis of failures.</strong> The failed AVI upgrade was analyzed within minutes, based on the task journal of the AVI upgrade on the controller. The root cause was found in the configuration of a single pool.</li>
+<li><strong>Post-checks and documentation.</strong> After every step the same set of checks was executed, and the problem log was updated with the result, the duration and the findings. This blog post is based on that problem log.</li>
+</ul>
+<p>But there were also a few points where a correction or a decision from my side was needed:</p>
+<ul>
+<li><strong>The AVI upgrade failure was caused by Claude itself.</strong> The pool without <code>vrf_ref</code> was created by Claude via API during the lab build. Version 32.1.3 accepted it, so the problem stayed hidden until the upgrade. An AI assistant creates objects as fast as it is allowed to, and every object created via API should be checked as carefully as an object created by hand.</li>
+<li><strong>Wrong assumptions.</strong> Claude first expected AVI <code>32.1.4</code> for VCF 9.1.1 based on the planner and downloaded an AVI install bundle, which is not needed for an upgrade. Further Claude recommended not to upgrade the SDDC lifecycle in parallel to the other fleet components. Both points were corrected by testing and checking the facts.</li>
+<li><strong>Decisions stay with the engineer.</strong> Which pre-check warnings to accept, which object to delete and when to start the next step were always my decisions. Claude proposed, I decided.</li>
+</ul>
+<h2 id="summary">Summary<a href="#summary" class="anchor" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h2>
+<p>The patch from VCF 9.1.1 to 9.1.2 was successful for all components, including the Supervisor. The two real problems, the failed AVI upgrade and the DFW group of the AVI service engines, were not caused by VCF itself, but by the configuration of the environment. Both were found quickly and solved without opening a support case.</p>
+<p>As a generic guideline the following order worked well for me:</p>
+<ol>
+<li>Validate the order with the VCF upgrade planner and check the supported AVI version.</li>
+<li>Download all bundles and configure the backups before the first step.</li>
+<li>Fleet lifecycle, then VCF Operations alone, then the software depot.</li>
+<li>VSP, then all remaining fleet components in parallel.</li>
+<li>AVI Controller and service engines, if the current version is not supported.</li>
+<li>SDDC Manager pre-check, then SDDC Manager, NSX Manager, vCenter, ESX and the NSX data plane.</li>
+<li>Supervisor in the vSphere Client after vCenter, together with the embedded Supervisor services.</li>
+<li>Post-checks after every step.</li>
+</ol>
+<p>Plan enough time. Without the waiting times between the steps, the pure task durations add up to round about 25 hours for the VCF components, with the VSP upgrade and the parallel fleet component upgrades as the longest tasks.</p>
+<p>Working with Claude during an upgrade felt like having a colleague, who never gets tired of watching task lists and reading log files. My role was to decide and to start the next step. For a production environment I would use exactly the same model: the AI validates, monitors and analyzes, the engineer decides and executes.</p>
+
+			</div>
+			
+
+<div class="related-posts thin">
+	<h2>See Also</h2>
+	<ul>
+	
+	<li><a href="/posts/vcf911-lab-with-claude/">VCF 9.1.1 - Building a nested lab together with Claude</a></li>
+	
+	<li><a href="/posts/vks-vpc-avi/">VCF 9 - VKS with NSX VPCs and AVI</a></li>
+	
+	<li><a href="/posts/vks-vpc/">VCF 9 - VKS with NSX VPCs</a></li>
+	
+	<li><a href="/posts/nsxbridge-federation/">Is it possible to use the NSX bridge within NSX Federation to extend a network for a single global segment to a VLAN in multiple locations?</a></li>
+	
+	<li><a href="/posts/preserve-clientip/">AVI NSX Cloud - Is it possible to preserve the client IP for traffic forwarded by a One-Arm LoadBalancer?</a></li>
+	
+	</ul>
+</div>
+
+		</article>
+		<div class="post-nav thin">
+			<a class="prev-post" href="https://sdn-techtalk.com/posts/vcf911-lab-with-claude/">
+				<span class="post-nav-label">Older&nbsp;<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-arrow-right">
+      <line x1="5" y1="12" x2="19" y2="12"></line>
+      <polyline points="12 5 19 12 12 19"></polyline>
+   </svg></span><br><span>VCF 9.1.1 - Building a nested lab together with Claude</span>
+			</a>
+		</div>
+		<div id="comments" class="thin"></div>
+	</main>
+
+<footer id="site-footer" class="section-inner thin animated fadeIn faster">
+	<p>
+		&copy; 2026 <a href="https://sdn-techtalk.com/">Steven Schramm</a>
+		&#183; COPYRIGHT Steven Schramm</p>
+
+</footer>
+<script async src="https://sdn-techtalk.com/js/bundle.min.c7c384e4d29d192bbac6811ae4660bb01767194a5bea56baca77e8260f93ea16.js" integrity="sha256-x8OE5NKdGSu6xoEa5GYLsBdnGUpb6la6ynfoJg+T6hY=" crossorigin="anonymous"></script><script async src="https://sdn-techtalk.com/js/link-share.min.24409a4f6e5537d70ffc55ec8f9192208d718678cb8638585342423020b37f39.js" integrity="sha256-JECaT25VN9cP/FXsj5GSII1xhnjLhjhYU0JCMCCzfzk=" crossorigin="anonymous"></script>
+</body>
+
+</html>
